@@ -222,6 +222,23 @@ describe("useAnvil", () => {
     await run("afterAll");
   });
 
+  it("rethrows the setup error even when capturing its artifacts fails", async () => {
+    const { hooks, run } = fakeHooks();
+    const capture = jest
+      .spyOn(node.diagnostics, "captureArtifacts")
+      .mockRejectedValue(new Error("disk full"));
+    useAnvil(startable(), {
+      hooks,
+      setup: () => Promise.reject(new Error("deploy failed")),
+    });
+    await expect(run("beforeAll")).rejects.toThrow("deploy failed");
+    expect(capture).toHaveBeenCalledWith(
+      expect.objectContaining({ name: "useAnvil setup", status: "failed" }),
+    );
+    await run("afterAll");
+    expect(fake.stopCalls).toHaveLength(1);
+  });
+
   it("profiles each test in afterEach, before the restore, and starts the next", async () => {
     const { hooks, run } = fakeHooks();
     const anvil = useAnvil(startable(), { hooks });
