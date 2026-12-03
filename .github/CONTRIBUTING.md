@@ -153,11 +153,11 @@ global prefix is never touched. The examples create nodes with plain
 ABI `.json` + creation bytecode `.bin`: both present, ABI and bytecode
 consistent; the repository contains no Solidity sources), the API
 coverage (every viem test action, anvil extra, `cheats` step,
-`TestClientOptions` setting and `StartedAnvilContainer` member is called by
-an example; the README's coverage map matches the code) and the README
-samples (generated from `// #region` blocks of the tests:
-`npm run docs:sync` in `examples/`). The same regions are the code samples
-of the documentation site (below). See [examples/README.md](../examples/README.md).
+`TestClientOptions` setting, `StartedAnvilContainer` and diagnostics member
+is called by an example) and the README, an index of the workflows with
+links to their docs pages (it holds no code: the `// #region` blocks of the
+tests are the code samples of the documentation site, below). See
+[examples/README.md](../examples/README.md).
 
 ### Documentation site
 

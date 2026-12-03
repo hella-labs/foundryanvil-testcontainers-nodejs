@@ -7,9 +7,11 @@ description: Wire a node into the test lifecycle with per-test isolation.
 useAnvil(container: AnvilStartable, settings?: UseAnvilSettings): StartedAnvilContainer
 ```
 
-Registers `beforeAll` (start, `setup`, baseline), `afterEach` (restore) and
-`afterAll` (stop); returns a [`StartedAnvilContainer`](started-anvil-container.md)
-handle for tests and hooks.
+Registers `beforeAll` (start, `setup`, baseline), `afterEach` (profile the
+test and capture its failure artifacts, then restore) and `afterAll`
+(finish the suite's diagnostics, stop); returns a
+[`StartedAnvilContainer`](started-anvil-container.md) handle for tests and
+hooks.
 
 | Setting | Default | Description |
 |---|---|---|
@@ -17,6 +19,10 @@ handle for tests and hooks.
 | `isolation` | `"test"` | `"none"`: state carries over between tests |
 | `timeout` | `DEFAULT_USE_ANVIL_TIMEOUT_MS` (120 000) | start/stop hook timeout in ms |
 | `hooks` | globals | `AnvilTestHooks`: `{ beforeAll, afterAll, afterEach? }` |
+
+- [Diagnostics](diagnostics.md): each test gets its own gas and JSON-RPC
+  profile; a failing test (or `setup`) leaves artifacts; with
+  `isolation: "none"`, `afterEach` only does the diagnostics.
 
 - `AnvilStartable`: anything with `start()`, e.g. `{ start: () => … }`.
 - Hooks: globals of Jest, Vitest (`globals: true`), Mocha, Jasmine, or `hooks`.

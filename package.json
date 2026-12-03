@@ -74,8 +74,8 @@
     "check:docker": "pnpm build && pnpm lint && pnpm typecheck && pnpm test:unit --coverage && pnpm test:e2e && pnpm examples:e2e && pnpm examples:unit --coverage && pnpm docs:unit --coverage && pnpm docs:e2e --skip-examples"
   },
   "dependencies": {
-    "testcontainers": "^12.2.2",
-    "viem": "^2.58.4"
+    "testcontainers": "^12.2.0",
+    "viem": "^2.57.20"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

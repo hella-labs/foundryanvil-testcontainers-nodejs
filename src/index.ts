@@ -1,6 +1,7 @@
 /**
  * Foundry Anvil in Testcontainers: {@link AnvilOptions}, {@link AnvilContainer},
- * {@link StartedAnvilContainer} with a viem {@link AnvilTestClient}, and {@link useAnvil}.
+ * {@link StartedAnvilContainer} with a viem {@link AnvilTestClient}, {@link useAnvil},
+ * and {@link AnvilDiagnostics} (failure artifacts, gas and JSON-RPC profiling).
  * Docs: https://hellalabs.dev/foundryanvil-testcontainers-nodejs/
  * @packageDocumentation
  */
@@ -108,6 +109,53 @@ export type {
   AnvilNodeInfo,
   ReorgTransaction,
 } from "./client/types";
+
+export { AnvilDiagnostics } from "./diagnostics/anvil-diagnostics";
+export type { TestFrameworkContext } from "./diagnostics/anvil-diagnostics";
+export {
+  DiagnosticsOptions,
+  DEFAULT_DIAGNOSTICS_DIR,
+  DIAGNOSTICS_ENV,
+} from "./diagnostics/diagnostics-options";
+export type {
+  DiagnosticsArtifactsPolicy,
+  DiagnosticsConfiguration,
+  DiagnosticsConsole,
+  DiagnosticsGithubActions,
+  DiagnosticsReportFormat,
+  DiagnosticsThresholdAction,
+  DiagnosticsThresholds,
+  DiagnosticsVerbosity,
+  GasProfilingSettings,
+  RpcProfilingSettings,
+} from "./diagnostics/diagnostics-options";
+export { formatReport } from "./diagnostics/format";
+export { PANIC_CODES } from "./diagnostics/decode";
+export { EXPENSIVE_OPCODES } from "./diagnostics/opcodes";
+export type { TestOutcome } from "./diagnostics/test-context";
+export { DIAGNOSTICS_SCHEMA_VERSION } from "./diagnostics/types";
+export type {
+  AnvilProfile,
+  AnvilSuiteReport,
+  AnvilTestReport,
+  DiagnosticsWarning,
+  DuplicateRpcCall,
+  GasProfile,
+  NodeMetadata,
+  OpcodeGas,
+  OpcodeGasProfile,
+  OpcodeProfilingStatus,
+  RevertInfo,
+  RpcCallRecord,
+  RpcFailure,
+  RpcMethodStats,
+  RpcProfile,
+  RunMetadata,
+  SuiteTestSummary,
+  TestMetadata,
+  TestStatus,
+  TransactionGas,
+} from "./diagnostics/types";
 
 export {
   AnvilConfigurationError,

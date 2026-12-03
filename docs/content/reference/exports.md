@@ -16,6 +16,7 @@ import { … } from "@hellaweb3/foundryanvil-testcontainers-nodejs";
 [`StartedAnvilContainer`](started-anvil-container.md),
 [`AnvilReadyWaitStrategy`](anvil-container.md),
 [`TestClientOptions`](test-client-options.md), [`AnvilCheats`](cheats.md),
+[`DiagnosticsOptions`, `AnvilDiagnostics`](diagnostics.md)
 and the [errors](errors.md).
 
 ## Functions
@@ -29,6 +30,7 @@ and the [errors](errors.md).
 | `containerPath(path)` / `isContainerPath(value)` | mark / detect a path inside the container (not copied) |
 | `durationToSeconds(duration)` / `timestampToSeconds(timestamp)` | the time conversions used by the helpers |
 | `getFlagSpec(flag)` / `isAnvilFlag(value)` / `groupFlags(group)` | flag registry lookups |
+| `formatReport(report)` | a [diagnostics](diagnostics.md#reports) profile, test report or suite report as text |
 
 ## Enums
 
@@ -113,6 +115,7 @@ Generated from the package's exports:
 | `DEFAULT_ARTIFACTS_DIR` | `"test/artifacts"` |
 | `DEFAULT_CHAIN_ID` | `31337` |
 | `DEFAULT_DERIVATION_PATH` | `"m/44'/60'/0'/0/"` |
+| `DEFAULT_DIAGNOSTICS_DIR` | `"anvil-diagnostics"` |
 | `DEFAULT_GRACEFUL_STOP_TIMEOUT_MS` | `30000` |
 | `DEFAULT_MNEMONIC` | `"test test test test test test test test test test test junk"` |
 | `DEFAULT_POLLING_INTERVAL_MS` | `25` |
@@ -120,6 +123,8 @@ Generated from the package's exports:
 | `DEFAULT_RETRY_COUNT` | `3` |
 | `DEFAULT_RETRY_DELAY_MS` | `150` |
 | `DEFAULT_USE_ANVIL_TIMEOUT_MS` | `120000` |
+| `DIAGNOSTICS_SCHEMA_VERSION` | `1` |
+| `EXPENSIVE_OPCODES` | `["SSTORE","SLOAD","TSTORE","TLOAD","CALL","CALLCODE","DELEGATECALL","STATICCALL","CREATE","CREATE2","SELFDESTRUCT","LOG0","LOG1","LOG2","LOG3","LOG4","KECCAK256","SHA3","EXTCODESIZE","EXTCODECOPY","EXTCODEHASH","BALANCE","EXP"]` |
 | `MNEMONIC_WORD_COUNTS` | `[12,15,18,21,24]` |
 | `MULTICALL3_ADDRESS` | `"0xcA11bde05977b3631167028862bE2a173976CA11"` |
 <!-- /generated -->
@@ -127,7 +132,8 @@ Generated from the package's exports:
 Also: `ANVIL_FLAGS` / `ANVIL_FLAG_LIST` (every `FlagSpec`), the group flag
 lists `ACCOUNT_FLAGS`, `EVM_FLAGS`, `FORK_FLAGS`, `LOGGING_FLAGS`,
 `MINING_FLAGS`, `NETWORK_FLAGS`, `SERVER_FLAGS`, `STATE_FLAGS`,
-`CONTAINER_FILE_PATHS` and `ANVIL_TEST_CLIENT_ERROR_CODES` ([Errors](errors.md)).
+`CONTAINER_FILE_PATHS`, `ANVIL_TEST_CLIENT_ERROR_CODES` ([Errors](errors.md)),
+`DIAGNOSTICS_ENV` and `PANIC_CODES` ([Diagnostics](diagnostics.md)).
 
 ## Types
 
@@ -142,4 +148,6 @@ lists `ACCOUNT_FLAGS`, `EVM_FLAGS`, `FORK_FLAGS`, `LOGGING_FLAGS`,
 | `AnvilAccount` | `{ index, address, privateKey? }` from `accounts()` |
 | `Duration`, `Timestamp` | seconds or `{ weeks, days, hours, minutes, seconds }`; seconds or a `Date` |
 | `AnvilTestClientErrorCode` | [error codes](errors.md) |
+| `DiagnosticsConfiguration`, `DiagnosticsVerbosity`, `DiagnosticsArtifactsPolicy`, `DiagnosticsReportFormat`, `DiagnosticsThresholdAction`, `DiagnosticsConsole`, `DiagnosticsGithubActions`, `DiagnosticsThresholds`, `GasProfilingSettings`, `RpcProfilingSettings`, `TestOutcome`, `TestFrameworkContext` | [diagnostics settings](diagnostics.md#diagnosticsoptions) |
+| `AnvilProfile`, `AnvilTestReport`, `AnvilSuiteReport`, `SuiteTestSummary`, `GasProfile`, `TransactionGas`, `OpcodeGas`, `OpcodeGasProfile`, `OpcodeProfilingStatus`, `RevertInfo`, `RpcProfile`, `RpcMethodStats`, `RpcCallRecord`, `DuplicateRpcCall`, `RpcFailure`, `DiagnosticsWarning`, `TestMetadata`, `TestStatus`, `RunMetadata`, `NodeMetadata` | [diagnostics reports](diagnostics.md#reports) |
 | `Address`, `HexString`, `TransactionHash`, `ContainerPath`, `FilePath` | hex strings and file paths |

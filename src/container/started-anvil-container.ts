@@ -1,6 +1,5 @@
 import * as fs from "node:fs";
 import * as path from "node:path";
-import * as zlib from "node:zlib";
 import {
   AbstractStartedContainer,
   getContainerRuntimeClient,
@@ -47,18 +46,24 @@ import {
   type Timestamp,
   timestampToSeconds,
 } from "../client/units";
+import { AnvilDiagnostics } from "../diagnostics/anvil-diagnostics";
+import {
+  type DiagnosticsConfiguration,
+  DiagnosticsOptions,
+} from "../diagnostics/diagnostics-options";
 import { AnvilTestClientError } from "../errors";
 import { FileExport } from "../flags/flag-store";
 import { AnvilConfiguration } from "../options/options-view";
 import { Address, AnvilAccount, HexString } from "../types";
 import { loadContractAbi, loadContractBytecode } from "./artifacts";
 import { readStartedContainerLogSnapshot } from "./container-logs";
+import { decodeStateDump } from "./state-dump";
 import { extractSingleFile } from "./tar";
 import { probeJsonRpc } from "./wait-strategy";
 
 export type { AnvilTestClient } from "../client/test-client";
 export type { AnvilMetadata, AnvilNodeInfo } from "../client/types";
-export { deriveAccountKeys, parsePrivateKeysFromBanner };
+export { decodeStateDump, deriveAccountKeys, parsePrivateKeysFromBanner };
 
 /** Graceful stop timeout when a state dump must be written (ms). */
 export const DEFAULT_GRACEFUL_STOP_TIMEOUT_MS = 30_000;
@@ -74,6 +79,8 @@ export interface StartedAnvilContainerDetails {
   readonly artifactsDir: string;
   /** Validated test client settings (defaults when omitted). */
   readonly testClient?: TestClientConfiguration;
+  /** Validated diagnostics settings (defaults when omitted). */
+  readonly diagnostics?: DiagnosticsConfiguration;
 }
 
 /** A snapshot that can be restored any number of times. */
@@ -112,6 +119,21 @@ export class StartedAnvilContainer<
   ) {
     super(startedTestContainer);
     this.details = details;
+    this._diagnostics = new AnvilDiagnostics({
+      configuration:
+        details.diagnostics ??
+        new DiagnosticsOptions().build(details.configuration),
+      rpcUrl: details.rpcUrl,
+      chainId: () => this._chain.id,
+      anvil: details.configuration,
+      // startRuntime() only promises getHost() / getMappedPort(): maybe no getId().
+      containerId: () =>
+        typeof startedTestContainer.getId === "function"
+          ? startedTestContainer.getId()
+          : "unknown",
+      readLogs: (tail) => this.logText(tail),
+      decodeState: decodeStateDump,
+    });
     this.clientConfiguration =
       details.testClient ?? DEFAULT_TEST_CLIENT_CONFIGURATION;
     this._chain = createAnvilChain(
@@ -131,6 +153,7 @@ export class StartedAnvilContainer<
   }
 
   private _testClient: AnvilTestClient<TAccount>;
+  private readonly _diagnostics: AnvilDiagnostics;
 
   /**
    * viem test client (`mode: "anvil"`) with public, wallet and {@link AnvilActions}.
@@ -181,6 +204,15 @@ export class StartedAnvilContainer<
    */
   public get cheats(): AnvilCheats<TAccount> {
     return new AnvilCheats(this._testClient);
+  }
+
+  /**
+   * Gas and JSON-RPC profiles per test, failure artifacts, budgets and reports
+   * for every client of this node; `useAnvil()` drives its test lifecycle.
+   * @example const { profile } = await anvil.diagnostics.measure("deposit", () => deposit())
+   */
+  public get diagnostics(): AnvilDiagnostics {
+    return this._diagnostics;
   }
 
   /** `true` once {@link stop} was called. */
@@ -539,9 +571,11 @@ export class StartedAnvilContainer<
     return readStartedContainerLogSnapshot(this.startedTestContainer, tail);
   }
 
-  /** ABI from the artifacts dir (`AnvilContainer.withArtifactsDir`). */
+  /** ABI from the artifacts dir (`AnvilContainer.withArtifactsDir`); the diagnostics decode with it. */
   public contractAbi(location: string): Abi {
-    return loadContractAbi(location, this.details.artifactsDir);
+    const abi = loadContractAbi(location, this.details.artifactsDir);
+    this._diagnostics.registerAbi(abi);
+    return abi;
   }
 
   // -------------------------------------------------------------- lifecycle
@@ -630,6 +664,7 @@ export class StartedAnvilContainer<
         onChainIdChanged: (chainId) => this.updateChainId(chainId),
         onReset: () => this.syncChainId(),
       },
+      onRequest: (event) => this._diagnostics.record(event),
     });
     if (configuration.transport === "webSocket") {
       this.webSocketClients.add(client as never);
@@ -703,14 +738,6 @@ export class StartedAnvilContainer<
     if (this.configuration.quiet) return undefined;
     return parsePrivateKeysFromBanner(await this.logText().catch(() => ""));
   }
-}
-
-/** @internal `anvil_dumpState` hex (gzip or plain JSON) → JSON bytes for `--load-state`. */
-export function decodeStateDump(state: HexString): Buffer {
-  const bytes = Buffer.from(state.slice(2), "hex");
-  return bytes[0] === 0x1f && bytes[1] === 0x8b
-    ? zlib.gunzipSync(bytes)
-    : bytes;
 }
 
 async function copyFromContainer(

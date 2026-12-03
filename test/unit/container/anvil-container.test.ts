@@ -11,6 +11,7 @@ import {
   AnvilTestClientConfigurationError,
   CONTAINER_FILE_PATHS,
   DEFAULT_ANVIL_IMAGE,
+  DiagnosticsOptions,
   StartedAnvilContainer,
   TestClientOptions,
   containerPath,
@@ -95,6 +96,44 @@ describe("AnvilContainer", () => {
       ).toThrow(
         /TestClientOptions\.withTestClient\(\): expected TestClientOptions or a function returning them \(did the callback forget to return\?\)/,
       );
+    });
+  });
+
+  describe("withDiagnostics", () => {
+    it("accepts options, a configuring function or false", () => {
+      const container = new AnvilContainer();
+      expect(container.diagnosticsOptions).toBeInstanceOf(DiagnosticsOptions);
+      const options = new DiagnosticsOptions().withVerbosity("debug");
+      expect(container.withDiagnostics(options)).toBe(container);
+      expect(container.diagnosticsOptions).toBe(options);
+      container.withDiagnostics((d) => d.withVerbosity("minimal"));
+      expect(container.diagnosticsOptions.build(undefined, {}).verbosity).toBe(
+        "minimal",
+      );
+      container.withDiagnostics(false);
+      expect(container.diagnosticsOptions.build(undefined, {}).enabled).toBe(
+        false,
+      );
+    });
+
+    it("explains a configuring function that forgot to return", () => {
+      expect(() =>
+        new AnvilContainer().withDiagnostics((() => undefined) as never),
+      ).toThrow(
+        /withDiagnostics\(\): expected DiagnosticsOptions, a function returning them \(did the callback forget to return\?\) or false/,
+      );
+    });
+
+    it("is validated against the anvil options in prepare()", () => {
+      const strict = new AnvilContainer().withDiagnostics((d) =>
+        d.withGasProfiling({ opcodes: true }),
+      );
+      expect(() => strict.prepare()).toThrow(/needs anvil's --steps-tracing/);
+      expect(() =>
+        new AnvilContainer(new AnvilOptions().evm.withStepsTracing())
+          .withDiagnostics((d) => d.withGasProfiling({ opcodes: true }))
+          .prepare(),
+      ).not.toThrow();
     });
   });
 
@@ -371,6 +410,23 @@ describe("AnvilContainer", () => {
         /TestClientOptions\.withAccount\(\): dev account 2 does not exist/,
       );
       expect(spy).not.toHaveBeenCalled();
+    });
+
+    it("hands the validated diagnostics settings to the started node", async () => {
+      fakeStart(new FakeStartedTestContainer("127.0.0.1", { 8545: rpc.port }));
+      const container = new AnvilContainer().withDiagnostics((d) =>
+        d.withVerbosity("debug").withOutputDir(tmp),
+      );
+      container.prepare();
+      // Replacing the settings after prepare() re-validates them at start.
+      container.withDiagnostics((d) =>
+        d.withVerbosity("minimal").withOutputDir(tmp),
+      );
+      const started = await container.start();
+      expect(started.diagnostics.configuration).toMatchObject({
+        verbosity: "minimal",
+        outputDir: tmp,
+      });
     });
 
     it("re-validates after withTestClient() replaces a prepared configuration", async () => {

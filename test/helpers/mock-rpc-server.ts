@@ -265,6 +265,26 @@ export class MockRpcServer {
           effectiveGasPrice: "0x1",
           type: "0x2",
         };
+      case "web3_clientVersion":
+        return "anvil/v1.6.0";
+      case "debug_traceTransaction":
+        // callTracer frames; struct logs need --steps-tracing on a real node.
+        return (params[1] as { tracer?: string } | undefined)?.tracer
+          ? {
+              type: "CALL",
+              from: this.accounts[0].toLowerCase(),
+              to: this.accounts[1].toLowerCase(),
+              gasUsed: "0x5208",
+              ...(this.receiptStatus === "0x0"
+                ? { error: "execution reverted", output: "0x" }
+                : { output: "0x" }),
+            }
+          : {
+              failed: this.receiptStatus === "0x0",
+              gas: 21_000,
+              returnValue: "0x",
+              structLogs: [],
+            };
       case "evm_snapshot":
         return "0x1";
       case "evm_revert":

@@ -30,6 +30,7 @@ until observed. `watchBlocks` over WebSocket may report blocks out of order.
 |---|---|
 | Writes signed by anvil are mined even when they revert | check the receipt (`confirm()` throws) or simulate first |
 | With automine, anvil returns the hash just *before* the block is committed | `confirm()` re-reads the receipt with a short backoff |
+| Enabling automine mines the pending transactions, but commits the block asynchronously | read their receipts with `confirm()`, not one `getTransactionReceipt()` |
 | Writes signed locally are estimated first | the revert is thrown before anything is sent |
 | `--order fees` ranks pending transactions by `maxFeePerGas` | raise the fee cap, not only the tip, to be mined first |
 | Reverting a snapshot keeps pending transactions | `useAnvil()` empties the pool; do it yourself around `withSnapshot()` |
@@ -42,3 +43,5 @@ until observed. `watchBlocks` over WebSocket may report blocks out of order.
 | JSON ABIs are typed as `Abi` | narrow `readContract` results, or use `parseAbiItem` |
 | Every genesis `alloc` entry needs a `balance` | add `"balance": "0x0"` to contract entries |
 | EIP-5792 `sendCalls`, `simulateCalls` asset tracing | not supported by anvil 1.6 |
+| `debug_traceTransaction` returns no opcode steps without `--steps-tracing` | enable `evm.withStepsTracing()` for opcode-level gas; call traces (`callTracer`) work without it |
+| A struct log's `gasCost` for `CALL` / `CREATE` includes the gas forwarded to the callee | the [diagnostics](diagnostics.md#opcode-gas) subtract the callee's own steps, so opcode gas adds up |

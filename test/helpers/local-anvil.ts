@@ -401,6 +401,7 @@ export async function startLocalAnvil<TAccount extends Account | undefined>(
   // Same validation (anvil options, test client options, host files) as the Docker path.
   const configuration = anvilContainer.prepare();
   const testClient = anvilContainer.testClientOptions.build(configuration);
+  const diagnostics = anvilContainer.diagnosticsOptions.build(configuration);
   const binary = requireAnvilBinary();
   const workDir = fs.mkdtempSync(path.join(os.tmpdir(), "anvil-local-"));
   const hostPort = await freePort();
@@ -446,6 +447,7 @@ export async function startLocalAnvil<TAccount extends Account | undefined>(
       chainId,
       configuration,
       testClient,
+      diagnostics,
       artifactsDir:
         settings.artifactsDir ??
         path.resolve(process.cwd(), "test", "artifacts"),

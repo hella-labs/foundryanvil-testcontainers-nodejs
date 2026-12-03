@@ -30,3 +30,6 @@ coverage
 .env
 .env.local
 /tmp/*
+
+# Failure artifacts and reports of the diagnostics (DiagnosticsOptions)
+anvil-diagnostics/

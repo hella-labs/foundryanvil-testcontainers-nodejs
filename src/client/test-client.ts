@@ -13,6 +13,8 @@ import {
   webSocket,
   numberToHex,
 } from "viem";
+import { performance } from "node:perf_hooks";
+import type { RpcEvent } from "../diagnostics/recorder";
 import {
   type AnvilActionHooks,
   type AnvilActions,
@@ -43,6 +45,8 @@ export interface AnvilTestClientContext {
   /** Throws when the node can no longer be used (e.g. after `stop()`). */
   readonly assertUsable?: () => void;
   readonly hooks?: AnvilActionHooks;
+  /** Called after every JSON-RPC call sent to the node (diagnostics). */
+  readonly onRequest?: (event: RpcEvent) => void;
 }
 
 /** @internal Default test client configuration. */
@@ -71,13 +75,15 @@ export function createAnvilChain(
 
 /**
  * Rejects requests after stop, answers `eth_chainId` from `chain` (viem asks
- * before every node-signed send), and reports chain id changes to the hooks.
+ * before every node-signed send), reports chain id changes to the hooks and
+ * every call sent to the node to `onRequest`.
  */
 function guardTransport(
   transport: Transport,
   chain: Chain,
   assertUsable: (() => void) | undefined,
   hooks: AnvilActionHooks = {},
+  onRequest?: (event: RpcEvent) => void,
 ): Transport {
   return (parameters: Parameters<Transport>[0]) => {
     const created = transport(parameters);
@@ -87,7 +93,29 @@ function guardTransport(
       request: (async (args, options) => {
         assertUsable?.();
         if (args.method === "eth_chainId") return numberToHex(chain.id);
-        const result: unknown = await request(args, options);
+        const startedAt = performance.now();
+        let result: unknown;
+        try {
+          result = await request(args, options);
+        } catch (error: unknown) {
+          onRequest?.({
+            method: args.method,
+            params: args.params,
+            startedAt,
+            durationMs: performance.now() - startedAt,
+            ok: false,
+            error,
+          });
+          throw error;
+        }
+        onRequest?.({
+          method: args.method,
+          params: args.params,
+          startedAt,
+          durationMs: performance.now() - startedAt,
+          ok: true,
+          result,
+        });
         if (args.method === "anvil_setChainId") {
           const [chainId] = (args.params ?? []) as unknown[];
           hooks.onChainIdChanged?.(
@@ -135,6 +163,7 @@ export function createAnvilTestClient<
       chain,
       context.assertUsable,
       context.hooks,
+      context.onRequest,
     ),
     cacheTime: configuration.cacheTime,
     pollingInterval: configuration.pollingInterval,

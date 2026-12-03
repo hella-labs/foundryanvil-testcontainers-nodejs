@@ -27,6 +27,9 @@ with snapshots.
 - **Keys:** the default mnemonic's keys are built in; others are derived once.
 - **Startup:** readiness is probed every 10 ms.
 - **Polling:** every 25 ms.
+- **Diagnostics:** a passing test without reverts costs no extra round trip
+  (receipts are cached from `confirm()`); the rest is batched
+  ([Diagnostics](diagnostics.md#what-it-costs)).
 
 Measure with `pnpm bench` (see CONTRIBUTING).
 

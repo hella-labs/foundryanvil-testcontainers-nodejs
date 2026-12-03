@@ -11,6 +11,10 @@ import {
   TestClientOptions,
 } from "../client/test-client-options";
 import {
+  type DiagnosticsConfiguration,
+  DiagnosticsOptions,
+} from "../diagnostics/diagnostics-options";
+import {
   AnvilConfigurationError,
   AnvilStartupError,
   AnvilTestClientConfigurationError,
@@ -42,6 +46,8 @@ export class AnvilContainer<
   private readonly options: AnvilOptions;
   private clientOptions: TestClientOptions<TAccount> = new TestClientOptions();
   private clientConfiguration?: TestClientConfiguration;
+  private diagnostics: DiagnosticsOptions = new DiagnosticsOptions();
+  private diagnosticsConfiguration?: DiagnosticsConfiguration;
   private artifactsDir = path.resolve(DEFAULT_ARTIFACTS_DIR);
   private customWaitStrategy = false;
   private readyStrategy?: AnvilReadyWaitStrategy;
@@ -98,6 +104,38 @@ export class AnvilContainer<
     return self;
   }
 
+  /** Diagnostics settings this container uses. */
+  public get diagnosticsOptions(): DiagnosticsOptions {
+    return this.diagnostics;
+  }
+
+  /**
+   * Failure artifacts, gas and JSON-RPC profiling of `StartedAnvilContainer.diagnostics`
+   * (on by default); `false` turns them off. Validated before start.
+   * @example new AnvilContainer(options).withDiagnostics((d) => d.withVerbosity("debug").withReports("json", "text"))
+   */
+  public withDiagnostics(
+    options:
+      | DiagnosticsOptions
+      | ((options: DiagnosticsOptions) => DiagnosticsOptions)
+      | false,
+  ): this {
+    const resolved =
+      options === false
+        ? new DiagnosticsOptions().disable()
+        : typeof options === "function"
+          ? options(new DiagnosticsOptions())
+          : options;
+    if (!(resolved instanceof DiagnosticsOptions)) {
+      throw new AnvilConfigurationError(
+        "AnvilContainer.withDiagnostics(): expected DiagnosticsOptions, a function returning them (did the callback forget to return?) or false",
+      );
+    }
+    this.diagnostics = resolved;
+    this.diagnosticsConfiguration = undefined;
+    return this;
+  }
+
   /** Base directory for `contractAbi()` / `contractBytecode()` (default `<cwd>/test/artifacts`). */
   public withArtifactsDir(directory: string): this {
     if (typeof directory !== "string" || directory.trim().length === 0) {
@@ -120,6 +158,7 @@ export class AnvilContainer<
   public prepare(): AnvilConfiguration {
     const configuration = this.options.build();
     this.clientConfiguration = this.clientOptions.build(configuration);
+    this.diagnosticsConfiguration = this.diagnostics.build(configuration);
     const filesToCopy = [];
     for (const transfer of configuration.fileImports) {
       const exists = fs.existsSync(transfer.hostPath);
@@ -169,10 +208,13 @@ export class AnvilContainer<
    */
   public override async start(): Promise<StartedAnvilContainer<TAccount>> {
     const configuration =
-      this.configuration && this.clientConfiguration
+      this.configuration &&
+      this.clientConfiguration &&
+      this.diagnosticsConfiguration
         ? this.configuration
         : this.prepare();
     const testClient = this.clientConfiguration;
+    const diagnostics = this.diagnosticsConfiguration;
     let started: StartedTestContainer;
     try {
       started = await this.startRuntime();
@@ -195,6 +237,7 @@ export class AnvilContainer<
         configuration,
         artifactsDir: this.artifactsDir,
         testClient,
+        diagnostics,
       });
       return await anvil.initialize();
     } catch (error: unknown) {

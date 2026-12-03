@@ -3,6 +3,11 @@ import type {
   AnvilCheckpoint,
   StartedAnvilContainer,
 } from "../container/started-anvil-container";
+import {
+  callerFile,
+  detectSuiteFile,
+  detectTestOutcome,
+} from "../diagnostics/test-context";
 import { AnvilTestClientError } from "../errors";
 
 type Hook = (fn: () => Promise<void>, timeout?: number) => unknown;
@@ -16,7 +21,7 @@ export interface AnvilTestHooks {
   readonly beforeAll: Hook;
   /** Stops the node (Mocha: `after`). */
   readonly afterAll: Hook;
-  /** Needed for `isolation: "test"` (the default). */
+  /** Needed for `isolation: "test"` (the default); also ends each test's diagnostics. */
   readonly afterEach?: Hook;
 }
 
@@ -44,7 +49,7 @@ export const DEFAULT_USE_ANVIL_TIMEOUT_MS = 120_000;
 function resolveHooks(
   explicit: AnvilTestHooks | undefined,
   needsAfterEach: boolean,
-): Required<AnvilTestHooks> {
+): AnvilTestHooks {
   const globals = globalThis as Record<string, unknown>;
   const pick = (...names: string[]) =>
     names.map((name) => globals[name]).find((h) => typeof h === "function") as
@@ -65,17 +70,15 @@ function resolveHooks(
         "useAnvil(container, { hooks: { beforeAll, afterAll, afterEach } }).",
     );
   }
-  return {
-    beforeAll: beforeAll!,
-    afterAll: afterAll!,
-    afterEach: afterEach ?? (() => undefined),
-  };
+  return { beforeAll: beforeAll!, afterAll: afterAll!, afterEach };
 }
 
 /**
  * One node per test file: started (and `setup`) in `beforeAll`, restored after
  * each test, stopped in `afterAll`. The handle works in tests and hooks only
- * (`NOT_STARTED` earlier).
+ * (`NOT_STARTED` earlier). Drives the node's diagnostics: each test gets its
+ * own gas and JSON-RPC profile, and a failing test's artifacts are captured
+ * before its state is restored.
  * @example
  * const anvil = useAnvil(new AnvilContainer().withTestClient((c) => c.withAccount(0)), { setup });
  * @see {@link https://hellalabs.dev/foundryanvil-testcontainers-nodejs/docs/tasks/test-suites/share-a-node | Share one node per test file} (docs)
@@ -100,47 +103,84 @@ export function useAnvil<TAccount extends Account | undefined = undefined>(
   }
   const timeout = settings.timeout ?? DEFAULT_USE_ANVIL_TIMEOUT_MS;
   const hooks = resolveHooks(settings.hooks, isolation === "test");
+  // useAnvil() runs while the test file loads: its caller is the suite.
+  const suiteFile = callerFile(2);
 
   let started: StartedAnvilContainer<TAccount> | undefined;
   let baseline: AnvilCheckpoint | undefined;
 
-  hooks.beforeAll(async () => {
+  hooks.beforeAll(async function (this: unknown, ...args: unknown[]) {
     started = await container.start();
-    await settings.setup?.(started);
+    const { diagnostics } = started;
+    diagnostics.beginSuite(detectSuiteFile(this, args[0]) ?? suiteFile);
+    try {
+      await settings.setup?.(started);
+    } catch (error: unknown) {
+      await diagnostics
+        .captureArtifacts({ name: "useAnvil setup", status: "failed", error })
+        .catch(() => undefined);
+      throw error;
+    }
     if (isolation === "test") baseline = await started.checkpoint();
+    diagnostics.beginTest();
   }, timeout);
 
-  if (isolation === "test") {
-    hooks.afterEach(async () => {
-      if (!started || !baseline) return;
-      // evm_revert keeps pending transactions (they would leak into the next
-      // test), and snapshots don't include the pool: empty it while the state
-      // is restored — one round trip less per test.
-      const [dropped, restored] = await Promise.allSettled([
-        started.testClient.dropAllTransactions(),
-        baseline.restore(),
-      ]);
-      if (restored.status === "rejected") {
-        const error: unknown = restored.reason;
-        if ((error as AnvilTestClientError).code !== "SNAPSHOT_NOT_FOUND") {
-          throw error;
-        }
-        throw new AnvilTestClientError(
-          "SNAPSHOT_NOT_FOUND",
-          "useAnvil(): the per-test baseline could not be restored because the test discarded all snapshots " +
-            '(reset() or loadState()). Use isolation: "none" for tests that reset the node, or put them in their own file.',
-          { cause: error },
-        );
+  const restore = async (node: StartedAnvilContainer<TAccount>) => {
+    if (!baseline) return;
+    // evm_revert keeps pending transactions (they would leak into the next
+    // test), and snapshots don't include the pool: empty it while the state
+    // is restored — one round trip less per test.
+    const [dropped, restored] = await Promise.allSettled([
+      node.testClient.dropAllTransactions(),
+      baseline.restore(),
+    ]);
+    if (restored.status === "rejected") {
+      const error: unknown = restored.reason;
+      if ((error as AnvilTestClientError).code !== "SNAPSHOT_NOT_FOUND") {
+        throw error;
       }
-      if (dropped.status === "rejected") throw dropped.reason;
-    });
-  }
+      throw new AnvilTestClientError(
+        "SNAPSHOT_NOT_FOUND",
+        "useAnvil(): the per-test baseline could not be restored because the test discarded all snapshots " +
+          '(reset() or loadState()). Use isolation: "none" for tests that reset the node, or put them in their own file.',
+        { cause: error },
+      );
+    }
+    if (dropped.status === "rejected") throw dropped.reason;
+  };
+
+  hooks.afterEach?.(async function (this: unknown, ...args: unknown[]) {
+    const node = started;
+    if (!node) return;
+    // Profile the test and capture its failure artifacts before the restore
+    // erases its blocks and pool. Only an exceeded budget fails the test.
+    let budget: Error | undefined;
+    try {
+      await node.diagnostics.endTest(detectTestOutcome(this, args[0]));
+    } catch (error: unknown) {
+      budget = error as Error; // THRESHOLD_EXCEEDED: thrown after the restore
+    }
+    try {
+      if (isolation === "test") await restore(node);
+    } finally {
+      node.diagnostics.beginTest();
+    }
+    if (budget) throw budget;
+  }, timeout);
 
   hooks.afterAll(async () => {
     const node = started;
     started = undefined;
     baseline = undefined;
-    await node?.stop();
+    if (!node) return;
+    let budget: Error | undefined;
+    try {
+      await node.diagnostics.finishSuite();
+    } catch (error: unknown) {
+      budget = error as Error; // THRESHOLD_EXCEEDED: thrown after stopping
+    }
+    await node.stop();
+    if (budget) throw budget;
   }, timeout);
 
   return new Proxy({} as StartedAnvilContainer<TAccount>, {

@@ -15,6 +15,7 @@ description: Every class, method, flag, error and export of the library.
 | [Cheats](cheats.md) | `AnvilCheats`: fluent, awaitable chains of state changes |
 | [`TestClientOptions`](test-client-options.md) | transport, polling, retries, batching, default account, chain metadata |
 | [`useAnvil()`](use-anvil.md) | test lifecycle hooks with per-test isolation |
+| [Diagnostics](diagnostics.md) | `DiagnosticsOptions`, `AnvilDiagnostics`: failure artifacts, gas and JSON-RPC profiles, budgets, reports |
 | [Errors](errors.md) | error classes and `AnvilTestClientError` codes |
 | [Exports](exports.md) | functions, enums, constants and types |
 

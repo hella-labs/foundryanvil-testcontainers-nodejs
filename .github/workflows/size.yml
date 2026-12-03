@@ -5,7 +5,10 @@ on:
     branches: [main]
 
 env:
-  MAX_TARBALL_KB: 95
+  # 95 → 150 kB with the diagnostics (failure artifacts, gas and JSON-RPC
+  # profiling): ~20 kB gzipped per JS bundle (ESM + CJS) and ~8 kB per type
+  # declaration file (.d.ts + .d.cts). The package was 143 kB when raised.
+  MAX_TARBALL_KB: 150
 
 jobs:
   size:

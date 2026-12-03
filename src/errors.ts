@@ -68,7 +68,9 @@ export type AnvilTestClientErrorCode =
   /** A step of an {@link AnvilCheats} chain failed. */
   | "CHEAT_FAILED"
   /** An {@link AnvilCheats} chain was extended after it had run. */
-  | "CHEATS_ALREADY_RUN";
+  | "CHEATS_ALREADY_RUN"
+  /** A diagnostics gas or JSON-RPC budget was exceeded with `action: "fail"`. */
+  | "THRESHOLD_EXCEEDED";
 
 /** Every {@link AnvilTestClientErrorCode} with its meaning. */
 export const ANVIL_TEST_CLIENT_ERROR_CODES: Readonly<
@@ -84,6 +86,8 @@ export const ANVIL_TEST_CLIENT_ERROR_CODES: Readonly<
   TRANSACTION_REVERTED: "a transaction was mined but reverted",
   CHEAT_FAILED: "a step of an AnvilCheats chain failed",
   CHEATS_ALREADY_RUN: "an AnvilCheats chain was extended after it had run",
+  THRESHOLD_EXCEEDED:
+    'a diagnostics gas or JSON-RPC budget was exceeded (withThresholds(…, "fail"))',
 });
 
 /** Runtime misuse or failure of the test client; `code` tells which. */

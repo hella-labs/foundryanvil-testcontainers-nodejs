@@ -1,6 +1,9 @@
+import * as fs from "node:fs";
+import * as os from "node:os";
 import * as path from "node:path";
 import {
   AnvilOptions,
+  DiagnosticsOptions,
   AnvilTestClientError,
   DEFAULT_USE_ANVIL_TIMEOUT_MS,
   StartedAnvilContainer,
@@ -36,21 +39,33 @@ describe("useAnvil", () => {
   let rpc: MockRpcServer;
   let fake: FakeStartedTestContainer;
   let node: StartedAnvilContainer;
+  let tmp: string;
   const startable = () => ({ start: jest.fn(() => Promise.resolve(node)) });
+
+  function createNode(diagnostics = new DiagnosticsOptions()) {
+    const configuration = new AnvilOptions().build();
+    return new StartedAnvilContainer(fake, {
+      rpcUrl: rpc.url,
+      chainId: 31337,
+      configuration,
+      artifactsDir: path.resolve("test/artifacts"),
+      diagnostics: diagnostics
+        .withOutputDir(tmp)
+        .withConsole("silent")
+        .build(configuration, {}),
+    });
+  }
 
   beforeEach(async () => {
     rpc = await new MockRpcServer().start();
     fake = new FakeStartedTestContainer("127.0.0.1", { 8545: rpc.port });
-    node = new StartedAnvilContainer(fake, {
-      rpcUrl: rpc.url,
-      chainId: 31337,
-      configuration: new AnvilOptions().build(),
-      artifactsDir: path.resolve("test/artifacts"),
-    });
+    tmp = fs.mkdtempSync(path.join(os.tmpdir(), "use-anvil-"));
+    node = createNode();
   });
 
   afterEach(async () => {
     await rpc.stop();
+    fs.rmSync(tmp, { recursive: true, force: true });
   });
 
   it("empties the pool while restoring: one round trip less per test", async () => {
@@ -143,10 +158,14 @@ describe("useAnvil", () => {
   it('does not snapshot with isolation: "none" and honours a custom timeout', async () => {
     const { hooks, registered, run } = fakeHooks();
     useAnvil(startable(), { hooks, isolation: "none", timeout: 5 });
-    expect(registered.afterEach).toHaveLength(0);
+    // afterEach only ends each test's diagnostics: no snapshot, no restore.
+    expect(registered.afterEach).toHaveLength(1);
     expect(registered.beforeAll[0].timeout).toBe(5);
+    expect(registered.afterEach[0].timeout).toBe(5);
     await run("beforeAll");
+    await run("afterEach");
     expect(rpc.callsFor("evm_snapshot")).toHaveLength(0);
+    expect(rpc.callsFor("evm_revert")).toHaveLength(0);
     await run("afterAll");
   });
 
@@ -170,6 +189,125 @@ describe("useAnvil", () => {
     await expect(run("beforeAll")).rejects.toThrow("deploy failed");
     await run("afterAll");
     expect(fake.stopCalls).toHaveLength(1);
+  });
+
+  it("captures failure artifacts when setup fails", async () => {
+    const { hooks, run } = fakeHooks();
+    useAnvil(startable(), {
+      hooks,
+      setup: async (started) => {
+        await started.testClient.sendTransaction({
+          account: rpc.accounts[0],
+          to: rpc.accounts[1],
+          value: 1n,
+        } as never);
+        throw new Error("deploy failed");
+      },
+    });
+    await expect(run("beforeAll")).rejects.toThrow("deploy failed");
+    const suite = path.join(tmp, "test__unit__client__use-anvil.test.ts");
+    const [folder] = fs.readdirSync(suite);
+    expect(folder).toMatch(/^useAnvil-setup-[0-9a-f]{6}$/);
+    const report = JSON.parse(
+      fs.readFileSync(path.join(suite, folder, "report.json"), "utf8"),
+    ) as {
+      test: { status: string; error: { message: string } };
+      gas: { transactions: unknown[] };
+    };
+    expect(report.test).toMatchObject({
+      status: "failed",
+      error: { message: "deploy failed" },
+    });
+    expect(report.gas.transactions).toHaveLength(1); // setup's transaction
+    await run("afterAll");
+  });
+
+  it("profiles each test in afterEach, before the restore, and starts the next", async () => {
+    const { hooks, run } = fakeHooks();
+    const anvil = useAnvil(startable(), { hooks });
+    await run("beforeAll");
+    expect(anvil.diagnostics.suite).toBe("test/unit/client/use-anvil.test.ts");
+    await anvil.getBalance(rpc.accounts[0]);
+    await run("afterEach");
+    const [report] = anvil.diagnostics.reports;
+    // The outer (running) Jest test is the one detected.
+    expect(report.test).toMatchObject({
+      name: "useAnvil profiles each test in afterEach, before the restore, and starts the next",
+      status: "passed",
+    });
+    expect(report.rpc.methods.map((m) => m.method)).toEqual(["eth_getBalance"]);
+    await run("afterEach");
+    expect(anvil.diagnostics.reports[1].rpc.total).toBe(0); // the restore was outside tests
+    await run("afterAll");
+  });
+
+  it("fails a test over budget only after restoring the baseline", async () => {
+    node = createNode(
+      new DiagnosticsOptions().withThresholds({ rpcCallsPerTest: 0 }, "fail"),
+    );
+    const { hooks, run } = fakeHooks();
+    const anvil = useAnvil(startable(), { hooks });
+    await run("beforeAll");
+    await anvil.getBalance(rpc.accounts[0]);
+    rpc.calls.length = 0;
+    await expect(run("afterEach")).rejects.toMatchObject({
+      code: "THRESHOLD_EXCEEDED",
+    });
+    expect(rpc.callsFor("evm_revert")).toHaveLength(1);
+    // The next test starts clean.
+    expect((await anvil.diagnostics.currentProfile()).rpc.total).toBe(0);
+  });
+
+  it("fails the suite over budget only after stopping the node", async () => {
+    node = createNode(
+      new DiagnosticsOptions().withThresholds({ rpcCallsPerSuite: 0 }, "fail"),
+    );
+    const { hooks, run } = fakeHooks();
+    const anvil = useAnvil(startable(), { hooks, isolation: "none" });
+    await run("beforeAll");
+    await anvil.getBalance(rpc.accounts[0]);
+    await run("afterEach").catch(() => undefined);
+    await expect(run("afterAll")).rejects.toMatchObject({
+      code: "THRESHOLD_EXCEEDED",
+    });
+    expect(fake.stopCalls).toHaveLength(1);
+  });
+
+  it("passes the framework's hook context on (Mocha this, Vitest ctx)", async () => {
+    const registered: Record<
+      string,
+      ((this: unknown, ...args: unknown[]) => Promise<void>)[]
+    > = {
+      beforeAll: [],
+      afterAll: [],
+      afterEach: [],
+    };
+    const hook = (name: string) => (fn: () => Promise<void>) =>
+      registered[name].push(fn);
+    const anvil = useAnvil(startable(), {
+      hooks: {
+        beforeAll: hook("beforeAll"),
+        afterAll: hook("afterAll"),
+        afterEach: hook("afterEach"),
+      },
+    });
+    await registered.beforeAll[0].call({
+      test: { file: "/project/test/mocha.spec.js" },
+    });
+    await registered.afterEach[0].call({
+      currentTest: { title: "mocha test", state: "failed" },
+    });
+    await registered.afterEach[0].call(undefined, {
+      task: { name: "vitest test", result: { state: "pass" } },
+    });
+    expect(
+      anvil.diagnostics.reports.map((r) => [r.test.name, r.test.status]),
+    ).toEqual([
+      ["mocha test", "failed"],
+      ["vitest test", "passed"],
+    ]);
+    expect(anvil.diagnostics.suite).toBe("mocha.spec.js"); // outside the working directory
+    await registered.afterAll[0].call(undefined);
   });
 
   it("explains why the baseline is gone when a test reset the node", async () => {
@@ -229,19 +367,23 @@ describe("useAnvil", () => {
     const saved = {
       beforeAll: globals.beforeAll,
       afterAll: globals.afterAll,
+      afterEach: globals.afterEach,
     };
     const before = jest.fn();
     const after = jest.fn();
+    const afterEach = jest.fn();
     try {
       globals.beforeAll = undefined;
       globals.afterAll = undefined;
       globals.before = before;
       globals.after = after;
+      globals.afterEach = afterEach; // Mocha's name too
       useAnvil(startable(), {
         isolation: "none",
       });
       expect(before).toHaveBeenCalledTimes(1);
       expect(after).toHaveBeenCalledTimes(1);
+      expect(afterEach).toHaveBeenCalledTimes(1);
     } finally {
       Object.assign(globals, saved);
       delete globals.before;

@@ -19,27 +19,15 @@
 A [Testcontainers](https://testcontainers.com/) module that runs a
 [Foundry Anvil](https://getfoundry.sh/anvil/overview) node in Docker for tests.
 
-- **Every anvil flag** through a fluent, type-safe API grouped like `anvil --help`.
-- **No misconfiguration**: values are validated immediately, conflicting flags
-  throw, dependencies are checked before start, and the command line renders
-  deterministically. The rules are verified against the real anvil binary.
-- **Reliable startup**: readiness probes JSON-RPC (any log settings); if anvil
-  exits, its own error output is reported immediately.
-- **Host files just work**: state snapshots, genesis and `--config-out` take
-  host paths and are copied in/out of the container.
-- **Pre-configured [viem](https://viem.sh) test client**, strongly typed and
-  bound to the node: every viem test, public and wallet action, anvil extras
-  (ERC-20 dealing, chain id, time, rollback/reorg, txpool), a fluent
-  awaitable `cheats` API, validated configuration (transport, polling,
-  retries, batching, default account) and test lifecycle hooks (`useAnvil`).
+- **Every anvil flag** through a fluent, type-safe API, validated as you set it.
+- **Reliable startup** that reports anvil's own errors, and host files copied in and out.
+- **A pre-configured [viem](https://viem.sh) test client** bound to the node, with anvil extras and fluent `cheats`.
+- **Per-test isolation** with `useAnvil()`: one node per file, restored after every test.
+- **Failure diagnostics**: every failing test leaves decoded reverts, traces, the pool and the node's log.
+- **Gas and JSON-RPC profiling** of every test, with budgets and reports.
 
 Default image: `ghcr.io/foundry-rs/foundry:v1.6.0-rc1` ·
 [Anvil reference](https://getfoundry.sh/anvil/reference/anvil)
-
-> The **[documentation site](https://hellalabs.dev/foundryanvil-testcontainers-nodejs/)** is organised by task ("fast-forward
-> time", "act as a whale", "fork mainnet"…), with a complete API reference.
-> Every code sample there — and in this README — is a region of a test in
-> [`examples/`](examples/README.md) that runs against a real anvil in CI.
 
 ## Installation
 
@@ -102,45 +90,35 @@ in `beforeAll` and `await anvil.stop()` in `afterAll`
 
 ## Documentation
 
+The **[documentation site](https://hellalabs.dev/foundryanvil-testcontainers-nodejs/)**
+is organised by task, with a complete API reference; every code sample on it
+(and in this README) is a tested example.
+
 | I want to… | Guide |
 |---|---|
-| Start one node per test file and reset it between tests | [Share a node](https://hellalabs.dev/foundryanvil-testcontainers-nodejs/docs/tasks/test-suites/share-a-node) · [Isolate tests](https://hellalabs.dev/foundryanvil-testcontainers-nodejs/docs/tasks/test-suites/isolate-tests) |
-| Use dev accounts, impersonate whales, fund accounts | [Accounts](https://hellalabs.dev/foundryanvil-testcontainers-nodejs/docs/tasks/accounts/use-dev-accounts) · [Impersonate](https://hellalabs.dev/foundryanvil-testcontainers-nodejs/docs/tasks/accounts/impersonate-accounts) · [Fund](https://hellalabs.dev/foundryanvil-testcontainers-nodejs/docs/tasks/accounts/fund-accounts) |
-| Send transactions, assert custom errors, simulate | [Send](https://hellalabs.dev/foundryanvil-testcontainers-nodejs/docs/tasks/transactions/send-transactions) · [Reverts](https://hellalabs.dev/foundryanvil-testcontainers-nodejs/docs/tasks/transactions/assert-reverts) · [Simulate](https://hellalabs.dev/foundryanvil-testcontainers-nodejs/docs/tasks/transactions/simulate-calls) |
-| Fast-forward time, control mining and block contents | [Time](https://hellalabs.dev/foundryanvil-testcontainers-nodejs/docs/tasks/time-and-blocks/travel-in-time) · [Mining](https://hellalabs.dev/foundryanvil-testcontainers-nodejs/docs/tasks/time-and-blocks/control-mining) · [Blocks](https://hellalabs.dev/foundryanvil-testcontainers-nodejs/docs/tasks/time-and-blocks/build-blocks) |
-| Mock contracts, save and load state, custom genesis | [Mocks](https://hellalabs.dev/foundryanvil-testcontainers-nodejs/docs/tasks/state/mock-contracts) · [State files](https://hellalabs.dev/foundryanvil-testcontainers-nodejs/docs/tasks/state/save-and-load-state) · [Genesis](https://hellalabs.dev/foundryanvil-testcontainers-nodejs/docs/tasks/state/custom-genesis) |
-| Fork mainnet | [Fork a chain](https://hellalabs.dev/foundryanvil-testcontainers-nodejs/docs/tasks/forking/fork-a-chain) |
-| Watch events and query logs | [Events](https://hellalabs.dev/foundryanvil-testcontainers-nodejs/docs/tasks/events/watch-events) |
-| Configure the chain, EVM, RPC server, logs, test client | [Configure](https://hellalabs.dev/foundryanvil-testcontainers-nodejs/docs/tasks/configure/chain) |
-| Trace a failed transaction | [Debug](https://hellalabs.dev/foundryanvil-testcontainers-nodejs/docs/tasks/debugging/trace-transactions) |
+| Share a node per test file, isolate tests | [Share a node](https://hellalabs.dev/foundryanvil-testcontainers-nodejs/docs/tasks/test-suites/share-a-node) · [Isolate tests](https://hellalabs.dev/foundryanvil-testcontainers-nodejs/docs/tasks/test-suites/isolate-tests) |
+| Use, fund or impersonate accounts | [Accounts](https://hellalabs.dev/foundryanvil-testcontainers-nodejs/docs/tasks/accounts/use-dev-accounts) · [Impersonate](https://hellalabs.dev/foundryanvil-testcontainers-nodejs/docs/tasks/accounts/impersonate-accounts) |
+| Send transactions, assert reverts, simulate | [Send](https://hellalabs.dev/foundryanvil-testcontainers-nodejs/docs/tasks/transactions/send-transactions) · [Reverts](https://hellalabs.dev/foundryanvil-testcontainers-nodejs/docs/tasks/transactions/assert-reverts) · [Simulate](https://hellalabs.dev/foundryanvil-testcontainers-nodejs/docs/tasks/transactions/simulate-calls) |
+| Move time, control mining | [Time](https://hellalabs.dev/foundryanvil-testcontainers-nodejs/docs/tasks/time-and-blocks/travel-in-time) · [Mining](https://hellalabs.dev/foundryanvil-testcontainers-nodejs/docs/tasks/time-and-blocks/control-mining) |
+| Mock contracts, save and load state | [Mocks](https://hellalabs.dev/foundryanvil-testcontainers-nodejs/docs/tasks/state/mock-contracts) · [State files](https://hellalabs.dev/foundryanvil-testcontainers-nodejs/docs/tasks/state/save-and-load-state) |
+| Fork mainnet, watch events | [Fork a chain](https://hellalabs.dev/foundryanvil-testcontainers-nodejs/docs/tasks/forking/fork-a-chain) · [Events](https://hellalabs.dev/foundryanvil-testcontainers-nodejs/docs/tasks/events/watch-events) |
+| Configure the node and the client | [Configure](https://hellalabs.dev/foundryanvil-testcontainers-nodejs/docs/tasks/configure/chain) |
+| Find out why a test failed | [Diagnose failing tests](https://hellalabs.dev/foundryanvil-testcontainers-nodejs/docs/tasks/debugging/diagnose-failures) · [Trace](https://hellalabs.dev/foundryanvil-testcontainers-nodejs/docs/tasks/debugging/trace-transactions) |
+| Profile gas and JSON-RPC calls | [Gas](https://hellalabs.dev/foundryanvil-testcontainers-nodejs/docs/tasks/debugging/profile-gas) · [JSON-RPC](https://hellalabs.dev/foundryanvil-testcontainers-nodejs/docs/tasks/debugging/profile-rpc-calls) · [Budgets](https://hellalabs.dev/foundryanvil-testcontainers-nodejs/docs/tasks/debugging/set-budgets) |
 
-## API at a glance
-
-| API | Reference |
-|---|---|
-| `AnvilOptions`: every anvil flag in groups (`.account`, `.evm`, `.fork`, `.mining`, `.logs`, `.network`, `.server`, `.state`), validated as you set it | [Options](https://hellalabs.dev/foundryanvil-testcontainers-nodejs/docs/reference/anvil-options) · [Flag rules](https://hellalabs.dev/foundryanvil-testcontainers-nodejs/docs/reference/flag-rules) |
-| `AnvilContainer`: options + test client settings → a started node | [AnvilContainer](https://hellalabs.dev/foundryanvil-testcontainers-nodejs/docs/reference/anvil-container) |
-| `StartedAnvilContainer`: test client, cheats, account / transaction / time / state helpers | [StartedAnvilContainer](https://hellalabs.dev/foundryanvil-testcontainers-nodejs/docs/reference/started-anvil-container) |
-| `anvil.testClient`: every viem test, public and wallet action plus anvil extras | [Test client](https://hellalabs.dev/foundryanvil-testcontainers-nodejs/docs/reference/test-client) · [anvil extras](https://hellalabs.dev/foundryanvil-testcontainers-nodejs/docs/reference/anvil-actions) |
-| `anvil.cheats`: fluent, awaitable chains of state changes | [Cheats](https://hellalabs.dev/foundryanvil-testcontainers-nodejs/docs/reference/cheats) |
-| `TestClientOptions`: transport, polling, retries, batching, default account, chain | [TestClientOptions](https://hellalabs.dev/foundryanvil-testcontainers-nodejs/docs/reference/test-client-options) |
-| `useAnvil()`: lifecycle hooks with per-test isolation | [useAnvil](https://hellalabs.dev/foundryanvil-testcontainers-nodejs/docs/reference/use-anvil) |
-| Errors and error codes | [Errors](https://hellalabs.dev/foundryanvil-testcontainers-nodejs/docs/reference/errors) |
+API reference: [AnvilOptions](https://hellalabs.dev/foundryanvil-testcontainers-nodejs/docs/reference/anvil-options) ·
+[AnvilContainer](https://hellalabs.dev/foundryanvil-testcontainers-nodejs/docs/reference/anvil-container) ·
+[StartedAnvilContainer](https://hellalabs.dev/foundryanvil-testcontainers-nodejs/docs/reference/started-anvil-container) ·
+[test client](https://hellalabs.dev/foundryanvil-testcontainers-nodejs/docs/reference/test-client) ·
+[useAnvil](https://hellalabs.dev/foundryanvil-testcontainers-nodejs/docs/reference/use-anvil) ·
+[diagnostics](https://hellalabs.dev/foundryanvil-testcontainers-nodejs/docs/reference/diagnostics) ·
+[errors](https://hellalabs.dev/foundryanvil-testcontainers-nodejs/docs/reference/errors) · [everything](https://hellalabs.dev/foundryanvil-testcontainers-nodejs/docs/reference).
 
 ## Examples
 
 [examples/](examples/README.md) is a separate npm project that uses this
-library through `npm link`, like your own project would. Its tested
-workflows call every viem test action, every anvil extra and every `cheats`
-step against a real anvil: fixtures with per-test isolation, multiple actors
-and multicall, time travel and interval mining, custom errors and panics,
-whales and impersonation, mempool and block building, WebSocket
-subscriptions and filters, `eth_simulateV1` simulations and access lists,
-mocking dependencies with `setCode` and state overrides, state fixtures and
-custom genesis files, forking, EIP-712 and EIP-7702 signing, chain
-configuration and reorgs, node configuration (CORS, EVM limits, CREATE2)
-and call tracing. They are the source of every code sample in the
-[documentation](https://hellalabs.dev/foundryanvil-testcontainers-nodejs/).
+library the way your project would, with a tested workflow per topic; its
+workflows are the source of every code sample in the documentation.
 
 ## Contributing
 

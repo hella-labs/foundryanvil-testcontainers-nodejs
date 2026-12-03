@@ -178,9 +178,8 @@ describe("mempool and block building", () => {
 
     await anvil.cheats.setAutomine(true); // mines everything pending…
     try {
-      expect(
-        (await anvil.testClient.getTransactionReceipt({ hash })).status,
-      ).toBe("success");
+      // …but commits the block asynchronously: confirm() re-reads the receipt.
+      expect((await anvil.confirm(hash)).status).toBe("success");
       expect(await anvil.testClient.getAutomine()).toBe(true);
     } finally {
       await anvil.cheats.setAutomine(false); // …and back to on-demand mining

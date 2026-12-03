@@ -27,6 +27,7 @@ Generated from `ANVIL_TEST_CLIENT_ERROR_CODES` (type
 | `TRANSACTION_REVERTED` | a transaction was mined but reverted |
 | `CHEAT_FAILED` | a step of an AnvilCheats chain failed |
 | `CHEATS_ALREADY_RUN` | an AnvilCheats chain was extended after it had run |
+| `THRESHOLD_EXCEEDED` | a diagnostics gas or JSON-RPC budget was exceeded (withThresholds(…, "fail")) |
 <!-- /generated -->
 
 ```ts snippet="examples/test/e2e/lifecycle.e2e.test.ts#after-stop"

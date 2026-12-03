@@ -24,7 +24,9 @@ Once anvil answers JSON-RPC, `start()`:
 
 The `chain` follows `setChainId()` and `reset()` (also as raw requests), so
 `eth_chainId` is answered locally. After `stop()`, every request rejects with
-`CONTAINER_STOPPED`: a forgotten `await` fails instead of hanging.
+`CONTAINER_STOPPED`: a forgotten `await` fails instead of hanging. Every other
+request is reported to the node's [diagnostics](diagnostics.md), which
+profile each test and capture failures.
 
 ## Typed default account
 

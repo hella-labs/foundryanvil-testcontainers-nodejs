@@ -8,8 +8,10 @@ description: What per-test isolation restores, what it doesn't, and why snapshot
 With `useAnvil()` (default `isolation: "test"`):
 
 1. `beforeAll`: start, `setup`, baseline `checkpoint()`;
-2. `afterEach`: drop pending transactions, restore the baseline;
-3. `afterAll`: stop.
+2. `afterEach`: profile the test and, if it failed, capture its
+   [diagnostics](diagnostics.md); then drop pending transactions and restore
+   the baseline;
+3. `afterAll`: finish the suite's diagnostics, stop.
 
 A restore takes milliseconds; a new node, about a second.
 

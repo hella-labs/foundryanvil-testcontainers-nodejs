@@ -3,3 +3,6 @@ node_modules
 .npm-link
 coverage
 *.log
+
+# Failure artifacts and reports of the diagnostics (DiagnosticsOptions)
+anvil-diagnostics/

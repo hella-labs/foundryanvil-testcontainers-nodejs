@@ -59,6 +59,18 @@ jobs:
 
       - name: E2E tests
         run: pnpm test:e2e
+        env:
+          # Re-run with debug logging for opcode traces, call params, full logs and state.
+          ANVIL_DIAGNOSTICS_VERBOSITY: ${{ runner.debug && 'debug' || 'standard' }}
+
+      - name: Upload anvil diagnostics (failure artifacts)
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: anvil-diagnostics-e2e-node${{ matrix.node }}
+          path: anvil-diagnostics/
+          if-no-files-found: ignore
+          retention-days: 14
 
   # The built package, consumed via `npm link` by the standalone examples/ project.
   examples:
@@ -94,6 +106,17 @@ jobs:
 
       - name: Run the examples end-to-end (Docker)
         run: pnpm examples:e2e
+        env:
+          ANVIL_DIAGNOSTICS_VERBOSITY: ${{ runner.debug && 'debug' || 'standard' }}
+
+      - name: Upload anvil diagnostics (failure artifacts and suite reports)
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: anvil-diagnostics-examples-node${{ matrix.node }}
+          path: examples/anvil-diagnostics/
+          if-no-files-found: ignore
+          retention-days: 14
 
   # The documentation site (docs/): samples synced from examples/, reference
   # generated from the library, API coverage, site build. Deployed by docs.yml.

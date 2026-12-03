@@ -26,7 +26,8 @@ New here? Start with the [quick start](get-started/quick-start.md).
 | Test against mainnet state | [Forking](tasks/forking/fork-a-chain.md) |
 | React to events | [Events](tasks/events/watch-events.md) |
 | Configure the chain, EVM, RPC server, logs or client | [Configure the node](tasks/configure/chain.md) |
-| Find out why something failed | [Debug](tasks/debugging/trace-transactions.md) |
+| Find out why a test failed | [Diagnose failing tests](tasks/debugging/diagnose-failures.md), [Trace transactions](tasks/debugging/trace-transactions.md) |
+| Profile gas and JSON-RPC calls, set budgets | [Profile gas](tasks/debugging/profile-gas.md), [Profile JSON-RPC calls](tasks/debugging/profile-rpc-calls.md), [Budgets](tasks/debugging/set-budgets.md) |
 | Look up a method, flag or error | [Reference](reference/index.md) |
 | Understand how it works | [Concepts](concepts/index.md) |
 

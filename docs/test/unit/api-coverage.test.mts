@@ -2,8 +2,8 @@
  * The docs cover the library's whole public API, read from the build of this
  * checkout: every export is in the reference, every member is documented on
  * its reference page, and every option method, test action, anvil extra,
- * cheats step, client setting and node member is demonstrated by a tested
- * sample. Adding API without docs fails here.
+ * cheats step, client setting, node member and diagnostics member is
+ * demonstrated by a tested sample. Adding API without docs fails here.
  */
 import assert from "node:assert/strict";
 import * as fs from "node:fs";
@@ -97,6 +97,8 @@ const STARTED_NON_PUBLIC = [
   "deriveKeys",
   "parseKeys",
 ];
+/** The transport's internal hook. */
+const DIAGNOSTICS_NON_PUBLIC = ["record"];
 /** Container helpers demonstrating a viem test action. */
 const HELPERS: Readonly<Record<string, readonly string[]>> = {
   impersonateAccount: ["impersonate", "withImpersonation"],
@@ -191,6 +193,15 @@ describe("API coverage: the reference lists", () => {
     );
   });
 
+  it("every diagnostics setting and member", () => {
+    const text = reference("diagnostics");
+    assert.deepEqual(undocumented(text, members("DiagnosticsOptions")), []);
+    assert.deepEqual(
+      undocumented(text, members("AnvilDiagnostics", DIAGNOSTICS_NON_PUBLIC)),
+      [],
+    );
+  });
+
   it("every error class and code", () => {
     const text = reference("errors");
     const classes = Object.keys(library).filter((name) =>
@@ -256,6 +267,14 @@ describe("API coverage: tested samples demonstrate", () => {
     );
     assert.deepEqual(
       undemonstrated(members("AnvilContainer", ["withWaitStrategy"])),
+      [],
+    );
+  });
+
+  it("every diagnostics setting and member", () => {
+    assert.deepEqual(undemonstrated(members("DiagnosticsOptions")), []);
+    assert.deepEqual(
+      undemonstrated(members("AnvilDiagnostics", DIAGNOSTICS_NON_PUBLIC)),
       [],
     );
   });

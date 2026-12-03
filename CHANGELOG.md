@@ -2,11 +2,90 @@
 
 ## Unreleased
 
+### Diagnostics: failure artifacts, gas and JSON-RPC profiling
+
+Every started node now has `anvil.diagnostics` (`AnvilDiagnostics`), on by
+default and configured with `AnvilContainer.withDiagnostics()`
+(`DiagnosticsOptions`, validated in `prepare()`).
+
+#### Added
+
+- **Failure artifacts**: a failing `useAnvil()` test (or `setup`) leaves
+  `anvil-diagnostics/<test file>/<test>/` — `summary.txt` (what failed, what
+  to check, gas and JSON-RPC tables, the node's log about the test's
+  transactions), `report.json`, `anvil.log`, `txpool.json` (pending and
+  queued), `receipts.json`, call traces per transaction, `node.json`, and at
+  `debug` verbosity opcode traces of reverted transactions and a state dump.
+  Captured before the per-test restore erases the evidence. Test outcome
+  detected from Jest, Vitest and Mocha.
+- **Remediation hints**: decoded reverts (custom errors via `withAbis()`,
+  `registerAbi()` or `contractAbi()`; `Error(string)`; `Panic` codes
+  explained), out-of-gas, refused sends (nonce, funds, signer, fees), reverting
+  reads and estimates, stuck pool transactions, library error codes, exceeded
+  budgets and their top consumers.
+- **Gas profiling** of every test, passing or failing: gas, fee and status
+  per transaction (`success`, `reverted`, `pending`, `rejected`), and with
+  `--steps-tracing` per expensive opcode, with call/create gas attributed
+  once (`executionGas + intrinsicGas === gasUsed`).
+- **JSON-RPC profiling** of every test: calls, errors and time per method,
+  calls repeated with identical params, failures with decoded reverts, and a
+  call log.
+- **Isolation**: per test (`beginTest()` / `endTest()`, driven by
+  `useAnvil()`), per concurrent test (`runTest()`, `AsyncLocalStorage`) and
+  per operation (`measure()`); `reset()` for fixtures built in hooks;
+  `currentProfile()`, `captureArtifacts()`.
+- **Budgets**: `withThresholds()` per test, transaction, method and suite,
+  warning or failing (`THRESHOLD_EXCEEDED`, a new `AnvilTestClientError`
+  code).
+- **Reports**: suite aggregates (`suiteReport()`), JSON and text exports
+  (`withReports()`, `exportReports()`, `formatReport()`), console output
+  (`withConsole()`), GitHub Actions annotations and job summary
+  (`withGithubActions()`), run / node / test metadata to correlate artifacts.
+- Verbosity (`minimal`, `standard`, `debug`) and environment overrides for CI:
+  `ANVIL_DIAGNOSTICS`, `ANVIL_DIAGNOSTICS_DIR`, `ANVIL_DIAGNOSTICS_VERBOSITY`,
+  `ANVIL_DIAGNOSTICS_ARTIFACTS`, `ANVIL_DIAGNOSTICS_RUN_ID`.
+- Exports: `AnvilDiagnostics`, `DiagnosticsOptions`, `formatReport`,
+  `DEFAULT_DIAGNOSTICS_DIR`, `DIAGNOSTICS_ENV`, `DIAGNOSTICS_SCHEMA_VERSION`,
+  `EXPENSIVE_OPCODES`, `PANIC_CODES` and the report types.
+- Examples workflow 20 (diagnostics and profiling) and docs: Diagnose failing
+  tests, Profile gas usage, Profile JSON-RPC calls, Set budgets, Configure
+  diagnostics, a concept page and a reference page.
+
+#### Changed
+
+- `useAnvil()` registers `afterEach` also with `isolation: "none"` (when the
+  framework has one), to end each test's diagnostics.
+- Failing tests write files to `anvil-diagnostics/` (add it to `.gitignore`,
+  or `withDiagnostics(false)` / `ANVIL_DIAGNOSTICS=off` to opt out).
+- `contractAbi()` registers the ABI with the node's diagnostics.
+- The examples README is an index of the workflows (4 000 → 100 lines): its
+  copies of the code samples are gone — the docs site shows every example
+  region — and the linking, artifacts and behaviours sections moved to the
+  docs (*How the docs are tested*, *anvil behaviours*). The root README is
+  shorter too; `examples/scripts/sync-readme.mjs` and the examples'
+  `docs:sync` script are removed.
+- Dependencies pinned to the versions available in the project's npm
+  registry: `viem` 2.57.20 and `testcontainers` 12.2.0 (library and
+  examples), `docusaurus-plugin-llms` 0.6.1 (docs); lockfiles re-resolved
+  with only these packages (and testcontainers' own dependencies) changed,
+  macOS and Linux native builds kept.
+
+#### Fixed
+
+- The "toggle automine" sample (examples, *Control mining* docs) read the
+  receipt right after enabling automine; anvil commits that block
+  asynchronously (the receipt is missing ~1 time in 7), so it now uses
+  `confirm()`.
+- `docs:e2e` builds without Docusaurus' persistent cache, which kept stale
+  sample line links when only an example file changed (CI never had it).
+
+### viem test client
+
 Full viem test client integration: a pre-configured, strongly typed test
 client for every started node, with a fluent API, validated configuration and
 test lifecycle hooks.
 
-### Added
+#### Added
 
 - `StartedAnvilContainer.testClient`: viem test client (`mode: "anvil"`) with
   every test, public and wallet action plus `anvilActions`; `client` remains
@@ -59,7 +138,7 @@ test lifecycle hooks.
   finality, transaction keeper, state files, network modes, log formats,
   server paths, composition and inspection).
 
-### Performance
+#### Performance
 
 Measured with the new `pnpm bench` (local anvil, alternating runs against
 the previous build; ranges over two sessions with different machine load):
@@ -86,7 +165,7 @@ the previous build; ranges over two sessions with different machine load):
 - A typical test (three confirmed writes, reads, cheats, restore) runs
   1.4–1.85× faster.
 
-### Fixed
+#### Fixed
 
 - `AnvilNodeInfo` types: `environment.chainId` is a number (anvil returns a
   JSON number; it was typed as hex) and `forkConfig` fields are `null` when
@@ -105,7 +184,7 @@ the previous build; ranges over two sessions with different machine load):
   state); it now re-forks at the current fork block, read from
   `anvil_nodeInfo`.
 
-### Changed
+#### Changed
 
 - viem and testcontainers are pinned to `2.57.1` / `12.2.0` (from
   `^2.57.20` / `12.2.1`) so installs are identical in the sandbox mirror, in

@@ -9,7 +9,7 @@ import * as path from "node:path";
 const ROOT = path.resolve(__dirname, "..", "..", "..");
 
 /** The versions the library, examples and lockfiles must agree on. */
-const PINNED = { viem: "2.58.4", testcontainers: "12.2.2" } as const;
+const PINNED = { viem: "2.57.20", testcontainers: "12.2.0" } as const;
 
 function json<T>(file: string): T {
   return JSON.parse(fs.readFileSync(path.join(ROOT, file), "utf8")) as T;

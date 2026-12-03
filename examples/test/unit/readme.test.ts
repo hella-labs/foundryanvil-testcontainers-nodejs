@@ -1,49 +1,40 @@
-import { execFileSync } from "node:child_process";
+/**
+ * The README is an index, not a second copy of the docs: the code samples
+ * live on the documentation site, which shows every `#region` of these tests
+ * (checked by the docs project, `pnpm docs:unit`). The README links every
+ * workflow to the files and docs pages that exist.
+ */
 import * as fs from "node:fs";
 import * as path from "node:path";
 
 const EXAMPLES = path.resolve(__dirname, "../..");
 const README = fs.readFileSync(path.join(EXAMPLES, "README.md"), "utf8");
+const DOCS = path.resolve(EXAMPLES, "..", "docs", "content");
+const SITE = "https://hellalabs.dev/foundryanvil-testcontainers-nodejs";
 
 function files(directory: string): string[] {
   return fs
-    .readdirSync(path.join(EXAMPLES, directory), { recursive: true })
-    .map(String)
-    .filter((file) => file.endsWith(".ts"))
-    .map((file) => path.posix.join(directory, file.split(path.sep).join("/")));
+    .readdirSync(path.join(EXAMPLES, directory))
+    .filter((file) => file.endsWith(".test.ts"))
+    .map((file) => `${directory}/${file}`);
 }
 
 describe("README", () => {
-  it("code samples are identical to the tested source", () => {
-    const output = execFileSync(
-      process.execPath,
-      ["scripts/sync-readme.mjs", "--check"],
-      { cwd: EXAMPLES, encoding: "utf8" },
-    );
-    expect(output).toMatch(/README samples match the tested source/);
+  it("shows no code samples: they are on the docs site", () => {
+    const fences = [...README.matchAll(/^```(\w*)[^\n]*\n[\s\S]*?^```$/gm)]
+      .map((match) => match[1])
+      .filter((lang) => !["shell", "text"].includes(lang));
+    expect(fences).toEqual([]);
   });
 
-  it("links every workflow", () => {
-    const unlinked = files("test/e2e").filter(
-      (file) => !README.includes(`](${file})`),
-    );
-    expect(unlinked).toEqual([]);
-  });
-
-  it("shows every #region marked in the tests", () => {
-    const unused = [...files("test/e2e"), ...files("test/unit")].flatMap(
-      (file) =>
-        [
-          ...fs
-            .readFileSync(path.join(EXAMPLES, file), "utf8")
-            .matchAll(/\/\/ #region ([\w-]+)/g),
-        ]
-          .map((match) => `${file}#${match[1]}`)
-          .filter(
-            (snippet) => !README.includes(`<!-- snippet: ${snippet} -->`),
-          ),
-    );
-    expect(unused).toEqual([]);
+  it("links every workflow and every unit test with samples", () => {
+    const indexed = [
+      ...files("test/e2e"),
+      "test/unit/configuration.test.ts",
+      "test/unit/options.test.ts",
+      "test/unit/diagnostics.test.ts",
+    ].filter((file) => !README.includes(`](${file})`));
+    expect(indexed).toEqual([]);
   });
 
   it("links only files that exist", () => {
@@ -55,22 +46,13 @@ describe("README", () => {
     expect(missing).toEqual([]);
   });
 
-  it("coverage map: every listed API is called in that workflow", () => {
-    const map = README.slice(
-      README.indexOf("## API coverage map"),
-      README.indexOf("## Workflows"),
-    );
-    const rows = [
-      ...map.matchAll(/^\| \[[^\]]+\]\((test\/e2e\/[^)]+)\) \|(.*)$/gm),
-    ];
-    expect(rows.length).toBeGreaterThanOrEqual(15);
-    const missing = rows.flatMap(([, file, cells]) => {
-      const source = fs.readFileSync(path.join(EXAMPLES, file), "utf8");
-      return [...cells.matchAll(/`(\w+)`/g)]
-        .map((match) => match[1])
-        .filter((name) => !new RegExp(`\\b${name}\\b`).test(source))
-        .map((name) => `${file}: ${name}`);
-    });
-    expect(missing).toEqual([]);
+  it("links only docs pages that exist", () => {
+    const links = [
+      ...README.matchAll(new RegExp(`\\]\\(${SITE}/docs/([\\w/-]+)`, "g")),
+    ].map((match) => match[1]);
+    expect(links.length).toBeGreaterThanOrEqual(20);
+    expect(
+      links.filter((link) => !fs.existsSync(path.join(DOCS, `${link}.md`))),
+    ).toEqual([]);
   });
 });

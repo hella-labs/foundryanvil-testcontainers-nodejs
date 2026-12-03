@@ -80,6 +80,7 @@ Returned by `AnvilContainer.start()` (and proxied by `useAnvil()`).
 
 | Member | Description |
 |---|---|
+| `diagnostics` | the node's [`AnvilDiagnostics`](diagnostics.md#anvildiagnostics): per-test gas and JSON-RPC profiles of every client, failure artifacts, budgets, reports |
 | `nodeInfo()` / `metadata()` | `anvil_nodeInfo` / `anvil_metadata` |
 | `setLoggingEnabled(enabled)` | `anvil_setLoggingEnabled` |
 | `logText(tail?)` | anvil's output so far |
@@ -88,7 +89,7 @@ Returned by `AnvilContainer.start()` (and proxied by `useAnvil()`).
 
 | Member | Description |
 |---|---|
-| `contractAbi(location)` / `contractBytecode(location)` | loaders relative to `withArtifactsDir()` |
+| `contractAbi(location)` / `contractBytecode(location)` | loaders relative to `withArtifactsDir()`; `contractAbi()` also lets the diagnostics decode with the ABI |
 
 ## Lifecycle
 

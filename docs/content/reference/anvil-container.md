@@ -14,8 +14,10 @@ default account type.
 | `withTestClient(options \| (c) => c…)` | configures `StartedAnvilContainer.testClient` ([`TestClientOptions`](test-client-options.md)); returns a container typed with the default account |
 | `testClientOptions` | the test client settings in use |
 | `anvilOptions` | the `AnvilOptions` in use |
+| `withDiagnostics(options \| (d) => d… \| false)` | configures `StartedAnvilContainer.diagnostics` ([`DiagnosticsOptions`](diagnostics.md#diagnosticsoptions)); on by default, `false` turns it off |
+| `diagnosticsOptions` | the diagnostics settings in use |
 | `withArtifactsDir(dir)` | base directory of `contractAbi()` / `contractBytecode()` (default `<cwd>/test/artifacts`) |
-| `prepare()` | validates anvil **and** test client options and applies entrypoint, command, port, file copies and wait strategy; returns the `AnvilConfiguration`; needs no Docker |
+| `prepare()` | validates anvil, test client **and** diagnostics options and applies entrypoint, command, port, file copies and wait strategy; returns the `AnvilConfiguration`; needs no Docker |
 | `start()` | prepares, starts, waits for JSON-RPC, sets up the test client; throws `AnvilConfigurationError` before Docker, `AnvilStartupError` after |
 | `startRuntime()` | *protected* extension point that starts the prepared container; override it to run anvil elsewhere ([Run without Docker](../get-started/run-without-docker.md)) |
 | `withWaitStrategy(strategy)` | replaces the default `AnvilReadyWaitStrategy` (rarely needed) |

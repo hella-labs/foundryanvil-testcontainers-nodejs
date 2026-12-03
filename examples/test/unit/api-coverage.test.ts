@@ -1,15 +1,18 @@
 /**
  * The examples demonstrate the whole test client API: every viem test
  * action, every anvil extra, every cheats step, every TestClientOptions
- * setting and every StartedAnvilContainer member is called somewhere in the
- * example code. The viem list is read from the installed viem, so an upgrade
- * that adds test actions fails here until they are demonstrated.
+ * setting, every StartedAnvilContainer member and every diagnostics member
+ * and setting is called somewhere in the example code. The viem list is read
+ * from the installed viem, so an upgrade that adds test actions fails here
+ * until they are demonstrated.
  */
 import * as fs from "node:fs";
 import * as path from "node:path";
 import {
   AnvilCheats,
+  AnvilDiagnostics,
   anvilActions,
+  DiagnosticsOptions,
   StartedAnvilContainer,
   TestClientOptions,
 } from "@hellaweb3/foundryanvil-testcontainers-nodejs";
@@ -83,6 +86,16 @@ describe("the examples demonstrate", () => {
 
   it("every TestClientOptions setting", () => {
     expect(undemonstrated(members(TestClientOptions.prototype, []))).toEqual(
+      [],
+    );
+  });
+
+  it("every diagnostics member and setting", () => {
+    // `record` is the transport's internal hook.
+    expect(
+      undemonstrated(members(AnvilDiagnostics.prototype, ["record"])),
+    ).toEqual([]);
+    expect(undemonstrated(members(DiagnosticsOptions.prototype, []))).toEqual(
       [],
     );
   });

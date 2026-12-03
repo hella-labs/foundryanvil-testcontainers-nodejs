@@ -54,9 +54,10 @@ export const TASKS: readonly TaskLink[] = [
     to: "/docs/tasks/configure/chain",
   },
   {
-    title: "Trace a failed transaction",
-    description: "Call traces, opcode traces and anvil's logs.",
-    to: "/docs/tasks/debugging/trace-transactions",
+    title: "Diagnose a failing test",
+    description:
+      "Failure artifacts with decoded reverts, traces and hints; gas and JSON-RPC profiles.",
+    to: "/docs/tasks/debugging/diagnose-failures",
   },
   {
     title: "Save and load chain state",
