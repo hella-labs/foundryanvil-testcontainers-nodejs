@@ -92,7 +92,9 @@ From the repository root:
 
 ```bash
 pnpm gate            # everything, with a local anvil binary
-pnpm check:docker    # everything, with Docker (as CI)
+pnpm gate:docker     # everything, with Docker (as CI)
+pnpm check           # the root library only, with a local anvil binary
+pnpm check:docker    # the root library only, with Docker
 ```
 
 See [CONTRIBUTING](https://github.com/hella-labs/foundryanvil-testcontainers-nodejs/blob/main/.github/CONTRIBUTING.md).

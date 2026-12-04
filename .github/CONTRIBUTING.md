@@ -23,7 +23,9 @@
 | `pnpm lockfiles:check`                                  | Lockfiles install native tools (anvil, swc, rollup…) on macOS and Linux                                               |
 | `pnpm lockfiles:restore [--from <ref>]`                 | Put platform builds pruned by a re-resolve back from git                                                              |
 | `pnpm gate`                                             | The full quality gate (see below); `check:local` is an alias                                                          |
-| `pnpm check:docker`                                     | The gate with Docker for every e2e step (what CI runs)                                                                |
+| `pnpm gate:docker`                                      | The gate with Docker for every e2e step (what CI runs)                                                                |
+| `pnpm check`                                            | Root library only: build + lint + typecheck + unit tests with coverage + e2e (local anvil)                            |
+| `pnpm check:docker`                                     | Root library only, as `check` but e2e with Docker                                                                     |
 
 ### Baseline quality gate
 
