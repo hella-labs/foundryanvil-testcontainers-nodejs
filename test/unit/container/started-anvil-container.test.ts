@@ -677,6 +677,16 @@ describe("StartedAnvilContainer", () => {
       });
     });
 
+    it("hoists a local account (private key) synchronously", () => {
+      const container = withClient(
+        new TestClientOptions().withLocalAccount(KEY_1),
+      );
+      expect(container.testClient.account.type).toBe("local");
+      expect(container.testClient.account.address).toBe(
+        privateKeyToAccount(KEY_1).address,
+      );
+    });
+
     it("resolves dev account indexes on initialize (node or local signing)", async () => {
       const nodeSigned = await withClient(
         new TestClientOptions().withAccount(2),

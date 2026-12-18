@@ -109,11 +109,19 @@ describe("remediationHints", () => {
             contractAddress: "0xc0de",
             hash: undefined,
           }),
+          tx({
+            status: "reverted",
+            hash: `0x${"cd".repeat(32)}`,
+            gasUsed: 30_000,
+            revert: { reason: "EvmError: out of gas" },
+          }),
         ]),
       ),
     }).join("\n");
     expect(hints).toMatch(/A Panic is a failed invariant/);
     expect(hints).toMatch(/It ran out of gas \(used 50000 of 50000\)/);
+    // No gas limit known: only the gas used.
+    expect(hints).toMatch(/It ran out of gas \(used 30000\)/);
     expect(hints).toMatch(/transaction on 0xc0de reverted: no reason\./);
     expect(hints).not.toMatch(/traces\//);
   });
@@ -149,6 +157,24 @@ describe("remediationHints", () => {
     expect(hints).toContain(
       `deposit(uint256) on ${TO} was rejected by the node: unknown error.`,
     );
+  });
+
+  it("lists a hint once when several findings lead to it", () => {
+    const hints = remediationHints({
+      profile: profile(
+        gas([
+          tx({
+            status: "rejected",
+            hash: undefined,
+            error: "insufficient funds for gas * price + value",
+          }),
+        ]),
+      ),
+      error: new Error("insufficient funds for gas * price + value"),
+    });
+    const funds = hints.filter((hint) => /insufficient funds/i.test(hint));
+    expect(new Set(hints).size).toBe(hints.length);
+    expect(funds.length).toBeGreaterThan(0);
   });
 
   it("flags reverting reads and estimates once per reason", () => {

@@ -246,6 +246,31 @@ describe("collectProfile", () => {
     });
   });
 
+  it("leaves out the recipient of a rejected raw send it cannot parse", async () => {
+    const recorder = new RpcRecorder(OPTIONS);
+    const scope = recorder.beginTest("t");
+    scope.add(
+      {
+        method: "eth_sendRawTransaction",
+        params: ["0x01"], // unparsable: recipient unknown
+        startedAt: 0,
+        durationMs: 1,
+        ok: false,
+        error: { message: "rlp: expected input list", code: -32602 },
+      },
+      OPTIONS,
+    );
+    const { rpc } = fakeRpc(() => ({ result: null }));
+    const { profile } = await collectProfile(scope, context(rpc, recorder));
+    const [rejected] = profile.gas.transactions;
+    expect(rejected).toEqual({
+      method: "eth_sendRawTransaction",
+      status: "rejected",
+      gasUsed: 0,
+      error: "rlp: expected input list",
+    });
+  });
+
   it("profiles opcodes with --steps-tracing, up to the limit, keeping reverted steps on request", async () => {
     const recorder = new RpcRecorder(OPTIONS);
     const scope = recorder.beginTest("t");

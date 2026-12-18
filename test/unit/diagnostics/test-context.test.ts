@@ -77,6 +77,21 @@ describe("detectTestOutcome", () => {
     ).toBe("unknown");
   });
 
+  it("reports unknown when Jest's circus state is missing", () => {
+    const globals = globalThis as unknown as Record<symbol, unknown>;
+    const symbol = Object.getOwnPropertySymbols(globalThis).find(
+      (s) => s.description === "JEST_STATE_SYMBOL",
+    )!;
+    const state = globals[symbol];
+    try {
+      delete globals[symbol];
+      expect(detectTestOutcome().status).toBe("unknown");
+    } finally {
+      globals[symbol] = state;
+    }
+    expect(detectTestOutcome().status).toBe("passed"); // found again
+  });
+
   it("reports unknown without a framework, and unwraps circus error pairs", () => {
     const globals = globalThis as unknown as Record<string | symbol, unknown>;
     const symbol = Object.getOwnPropertySymbols(globalThis).find(

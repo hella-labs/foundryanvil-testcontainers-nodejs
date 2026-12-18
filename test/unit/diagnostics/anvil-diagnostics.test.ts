@@ -529,6 +529,56 @@ describe("AnvilDiagnostics", () => {
     );
   });
 
+  it("records the node's errors when it cannot answer, with quiet logs and a folder under the working directory", async () => {
+    for (const method of [
+      "txpool_status",
+      "anvil_nodeInfo",
+      "anvil_metadata",
+      "eth_blockNumber",
+      "web3_clientVersion",
+      "txpool_content",
+      "txpool_inspect",
+    ]) {
+      rpc.failNext.set(method, { code: -32601, message: `${method} down` });
+    }
+    rpc.overrides.set("anvil_dumpState", () => null); // no state, no error
+    const local = fs.mkdtempSync(path.join(process.cwd(), ".diagnostics-"));
+    afterAllCleanups.push(() =>
+      fs.rmSync(local, { recursive: true, force: true }),
+    );
+    const options = new AnvilOptions();
+    options.logs.quiet();
+    const anvil = node(
+      (d) => d.withVerbosity("debug").withStateDump().withOutputDir(local),
+      options,
+    );
+
+    const report = await anvil.diagnostics.captureArtifacts({ name: "down" });
+    const dir = report.artifactsDir!;
+    expect(path.isAbsolute(dir)).toBe(false); // shown relative to the cwd
+    expect(report.node.blockNumber).toBeUndefined();
+    expect(readJson(dir, "txpool.json")).toEqual({
+      status: { code: -32601, message: "txpool_status down" },
+      content: { code: -32601, message: "txpool_content down" },
+      inspect: { code: -32601, message: "txpool_inspect down" },
+    });
+    expect(readJson(dir, "node.json")).toMatchObject({
+      nodeInfo: { message: "anvil_nodeInfo down" },
+      metadata: { message: "anvil_metadata down" },
+    });
+    const summary = fs.readFileSync(path.join(dir, "summary.txt"), "utf8");
+    expect(summary).toContain("(state dump failed: no state)");
+    expect(summary).toContain("– empty: anvil ran with --quiet");
+
+    // A pool status without counts reads as an empty pool.
+    rpc.overrides.set("txpool_status", () => ({}));
+    rpc.overrides.set("txpool_content", () => ({ pending: {}, queued: {} }));
+    const again = await anvil.diagnostics.captureArtifacts({ name: "empty" });
+    expect(readJson(again.artifactsDir!, "txpool.json")).toMatchObject({
+      status: {},
+    });
+  });
+
   it("aggregates, exports and finishes the suite", async () => {
     const summaryFile = path.join(tmp, "summary.md");
     process.env.GITHUB_STEP_SUMMARY = summaryFile;
