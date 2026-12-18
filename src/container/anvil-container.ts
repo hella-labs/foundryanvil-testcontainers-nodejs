@@ -120,12 +120,10 @@ export class AnvilContainer<
       | ((options: DiagnosticsOptions) => DiagnosticsOptions)
       | false,
   ): this {
-    const resolved =
-      options === false
-        ? new DiagnosticsOptions().disable()
-        : typeof options === "function"
-          ? options(new DiagnosticsOptions())
-          : options;
+    let resolved: unknown = options;
+    if (options === false) resolved = new DiagnosticsOptions().disable();
+    else if (typeof options === "function")
+      resolved = options(new DiagnosticsOptions());
     if (!(resolved instanceof DiagnosticsOptions)) {
       throw new AnvilConfigurationError(
         "AnvilContainer.withDiagnostics(): expected DiagnosticsOptions, a function returning them (did the callback forget to return?) or false",

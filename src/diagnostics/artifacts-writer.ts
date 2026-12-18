@@ -5,16 +5,15 @@
 import { createHash } from "node:crypto";
 import * as fs from "node:fs";
 import * as path from "node:path";
+import { trimChars } from "../text";
 
 /** @internal Filesystem-safe slug. */
 export function slug(text: string, max = 80): string {
-  const cleaned = text
+  const dashed = text
     .normalize("NFKD")
     .replace(/[^\w.-]+/g, "-")
-    .replace(/-{2,}/g, "-")
-    .replace(/^[-.]+|[-.]+$/g, "")
-    .slice(0, max)
-    .replace(/[-.]+$/g, "");
+    .replace(/-{2,}/g, "-");
+  const cleaned = trimChars(trimChars(dashed, "-.").slice(0, max), "-.", "end");
   return cleaned || "unnamed";
 }
 
@@ -43,7 +42,8 @@ export function suiteSlug(suite: string): string {
 
 /** @internal Folder name of a test: readable, unique (hash of the full name), per attempt. */
 export function testSlug(name: string, attempt = 1): string {
-  return `${slug(name, 60)}-${shortHash(name)}${attempt > 1 ? `-attempt-${attempt}` : ""}`;
+  const suffix = attempt > 1 ? `-attempt-${attempt}` : "";
+  return `${slug(name, 60)}-${shortHash(name)}${suffix}`;
 }
 
 /**

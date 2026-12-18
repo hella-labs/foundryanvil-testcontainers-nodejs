@@ -23,6 +23,7 @@ import {
   SETTABLE_FLAGS,
   shuffle,
 } from "../../helpers/setters";
+import { byCodePoint } from "../../../src/text";
 
 type SettableFlag = (typeof SETTABLE_FLAGS)[number];
 
@@ -30,7 +31,8 @@ const conflicts = (a: AnvilFlag, b: AnvilFlag) =>
   getFlagSpec(a).conflicts.includes(b);
 const sameSet = (a: ReadonlySet<string>, b: ReadonlySet<string>) =>
   a.size === b.size && [...a].every((item) => b.has(item));
-const show = (set: ReadonlySet<string>) => `{${[...set].sort().join(", ")}}`;
+const show = (set: ReadonlySet<string>) =>
+  `{${[...set].sort(byCodePoint).join(", ")}}`;
 
 /** Flags `problems()` must report for a conflict-free set configured via the catalog. */
 function expectedProblems(flags: ReadonlySet<AnvilFlag>): Set<AnvilFlag> {
@@ -87,40 +89,64 @@ describe("flag coverage matrix", () => {
     const configurable = ANVIL_FLAG_LIST.filter((spec) => !spec.managed).map(
       (s) => s.flag,
     );
-    expect([...SETTABLE_FLAGS].sort()).toEqual(configurable.sort());
+    expect([...SETTABLE_FLAGS].sort(byCodePoint)).toEqual(
+      [...configurable].sort(byCodePoint),
+    );
   });
 });
 
 describe("pairwise combinations (every ordered pair of flags)", () => {
-  /** Checks one ordered pair; returns mismatch descriptions. */
-  function checkPair(first: SettableFlag, second: SettableFlag): string[] {
+  /** A conflicting pair: the second call must be rejected, leaving the first. */
+  function checkConflictingPair(
+    first: SettableFlag,
+    second: SettableFlag,
+  ): string[] {
     const pair = `${first} + ${second}`;
     const options = configure([first]);
-
-    if (conflicts(first, second)) {
-      let thrown: unknown;
-      try {
-        applyFlag(options, second);
-      } catch (error) {
-        thrown = error;
-      }
-      if (!(thrown instanceof AnvilConfigurationError))
-        return [`${pair}: conflict not rejected`];
-      const issues: string[] = [];
-      if (thrown.flag !== second || !thrown.relatedFlags.includes(first)) {
-        issues.push(
-          `${pair}: wrong error metadata (${thrown.flag} / ${thrown.relatedFlags.join()})`,
-        );
-      }
-      if (!thrown.message.includes(first) || !thrown.message.includes(second)) {
-        issues.push(`${pair}: message does not name both flags`);
-      }
-      if (!options.has(first) || options.has(second)) {
-        issues.push(`${pair}: failed call modified the configuration`);
-      }
-      return issues;
+    let thrown: unknown;
+    try {
+      applyFlag(options, second);
+    } catch (error) {
+      thrown = error;
     }
+    if (!(thrown instanceof AnvilConfigurationError))
+      return [`${pair}: conflict not rejected`];
+    const issues: string[] = [];
+    if (thrown.flag !== second || !thrown.relatedFlags.includes(first)) {
+      issues.push(
+        `${pair}: wrong error metadata (${thrown.flag} / ${thrown.relatedFlags.join()})`,
+      );
+    }
+    if (!thrown.message.includes(first) || !thrown.message.includes(second)) {
+      issues.push(`${pair}: message does not name both flags`);
+    }
+    if (!options.has(first) || options.has(second)) {
+      issues.push(`${pair}: failed call modified the configuration`);
+    }
+    return issues;
+  }
 
+  /** build() succeeds exactly when there are no problems. */
+  function checkBuild(
+    label: string,
+    options: AnvilOptions,
+    problems: number,
+  ): string[] {
+    try {
+      options.build();
+    } catch (error) {
+      if (!(error instanceof AnvilConfigurationError))
+        return [`${label}: build threw ${String(error)}`];
+      return problems === 0 ? [`${label}: build() failed unexpectedly`] : [];
+    }
+    return problems === 0 ? [] : [`${label}: build() passed unexpectedly`];
+  }
+
+  /** Checks one ordered pair; returns mismatch descriptions. */
+  function checkPair(first: SettableFlag, second: SettableFlag): string[] {
+    if (conflicts(first, second)) return checkConflictingPair(first, second);
+    const pair = `${first} + ${second}`;
+    const options = configure([first]);
     applyFlag(options, second);
     const issues: string[] = [];
     if (!sameSet(renderedFlags(options), new Set([first, second]))) {
@@ -138,19 +164,7 @@ describe("pairwise combinations (every ordered pair of flags)", () => {
     ) {
       issues.push(`${pair}: rendering depends on call order`);
     }
-    // build() succeeds exactly when there are no problems.
-    let built = true;
-    try {
-      options.build();
-    } catch (error) {
-      built = false;
-      if (!(error instanceof AnvilConfigurationError))
-        issues.push(`${pair}: build threw ${String(error)}`);
-    }
-    if (built !== (actual.size === 0))
-      issues.push(
-        `${pair}: build() ${built ? "passed" : "failed"} unexpectedly`,
-      );
+    issues.push(...checkBuild(pair, options, actual.size));
     return issues;
   }
 
@@ -163,6 +177,51 @@ describe("pairwise combinations (every ordered pair of flags)", () => {
 });
 
 describe("random n-way permutations (seeded)", () => {
+  /** Why rejecting `flag` was wrong, if it was. */
+  function rejectionIssue(
+    seed: number,
+    flag: SettableFlag,
+    error: unknown,
+    applied: ReadonlySet<SettableFlag>,
+  ): string | undefined {
+    const conflicting = [...applied].filter((other) => conflicts(flag, other));
+    if (!(error instanceof AnvilConfigurationError) || conflicting.length === 0)
+      return `seed ${seed}: ${flag} rejected without a conflict (${String(error)})`;
+    if (!conflicting.includes(error.relatedFlags[0] as SettableFlag))
+      return `seed ${seed}: ${flag} blamed ${error.relatedFlags[0]}, not one of ${conflicting.join(", ")}`;
+    return undefined;
+  }
+
+  /** build() matches toArgs() without problems, and fails with them. */
+  function checkSeedBuild(
+    seed: number,
+    options: AnvilOptions,
+    problems: number,
+  ): string[] {
+    if (problems === 0) {
+      return options.build().args.join(" ") === options.toArgs().join(" ")
+        ? []
+        : [`seed ${seed}: build().args differ from toArgs()`];
+    }
+    try {
+      options.build();
+      return [`seed ${seed}: build() passed despite problems`];
+    } catch {
+      return [];
+    }
+  }
+
+  function conflictingApplied(
+    seed: number,
+    applied: ReadonlySet<SettableFlag>,
+  ): string[] {
+    return [...applied].flatMap((a) =>
+      [...applied]
+        .filter((b) => a !== b && conflicts(a, b))
+        .map((b) => `seed ${seed}: ${a} and ${b} both applied`),
+    );
+  }
+
   /** Applies a random subset in random order; returns mismatch descriptions. */
   function checkSeed(seed: number): string[] {
     const random = seededRandom(seed * 7919);
@@ -178,31 +237,11 @@ describe("random n-way permutations (seeded)", () => {
         applyFlag(options, flag);
         applied.add(flag);
       } catch (error) {
-        const conflicting = [...applied].filter((other) =>
-          conflicts(flag, other),
-        );
-        if (
-          !(error instanceof AnvilConfigurationError) ||
-          conflicting.length === 0
-        ) {
-          issues.push(
-            `seed ${seed}: ${flag} rejected without a conflict (${String(error)})`,
-          );
-        } else if (
-          !conflicting.includes(error.relatedFlags[0] as SettableFlag)
-        ) {
-          issues.push(
-            `seed ${seed}: ${flag} blamed ${error.relatedFlags[0]}, not one of ${conflicting.join(", ")}`,
-          );
-        }
+        const issue = rejectionIssue(seed, flag, error, applied);
+        if (issue) issues.push(issue);
       }
     }
-    for (const a of applied) {
-      for (const b of applied) {
-        if (a !== b && conflicts(a, b))
-          issues.push(`seed ${seed}: ${a} and ${b} both applied`);
-      }
-    }
+    issues.push(...conflictingApplied(seed, applied));
     if (!sameSet(renderedFlags(options), applied)) {
       issues.push(
         `seed ${seed}: rendered ${show(renderedFlags(options))} ≠ ${show(applied)}`,
@@ -213,18 +252,7 @@ describe("random n-way permutations (seeded)", () => {
     if (!sameSet(actual, expected)) {
       issues.push(`seed ${seed}: problems ${show(actual)} ≠ ${show(expected)}`);
     }
-    if (actual.size === 0) {
-      if (options.build().args.join(" ") !== options.toArgs().join(" ")) {
-        issues.push(`seed ${seed}: build().args differ from toArgs()`);
-      }
-    } else {
-      try {
-        options.build();
-        issues.push(`seed ${seed}: build() passed despite problems`);
-      } catch {
-        // expected
-      }
-    }
+    issues.push(...checkSeedBuild(seed, options, actual.size));
     const canonical = configure(
       ANVIL_FLAG_LIST.map((spec) => spec.flag).filter(
         (flag): flag is SettableFlag => applied.has(flag as SettableFlag),
@@ -252,8 +280,8 @@ describe("random n-way permutations (seeded)", () => {
 });
 
 describe("maximal configurations", () => {
-  /** Largest conflict-free set containing `seed` (registry order), minus unmet dependencies. */
-  function maximalSetContaining(seed?: SettableFlag): SettableFlag[] {
+  /** Every flag (registry order) that conflicts with none chosen before it. */
+  function greedyCompatibleSet(seed?: SettableFlag): SettableFlag[] {
     const chosen: SettableFlag[] = seed ? [seed] : [];
     for (const flag of SETTABLE_FLAGS) {
       if (
@@ -262,6 +290,12 @@ describe("maximal configurations", () => {
       )
         chosen.push(flag);
     }
+    return chosen;
+  }
+
+  /** Largest conflict-free set containing `seed` (registry order), minus unmet dependencies. */
+  function maximalSetContaining(seed?: SettableFlag): SettableFlag[] {
+    const chosen = greedyCompatibleSet(seed);
     if (chosen.includes("--hardfork") && chosen.includes("--optimism")) {
       chosen.splice(
         chosen.indexOf(seed === "--optimism" ? "--hardfork" : "--optimism"),
@@ -271,20 +305,25 @@ describe("maximal configurations", () => {
     for (let changed = true; changed;) {
       changed = false;
       for (const flag of [...chosen]) {
-        if (flag === seed) continue;
-        const set = new Set<AnvilFlag>(chosen);
-        const spec = getFlagSpec(flag);
-        if (
-          spec.requires.some((required) => !set.has(required)) ||
-          (spec.requiresAnyOf.length > 0 &&
-            !spec.requiresAnyOf.some((c) => set.has(c)))
-        ) {
+        if (flag !== seed && hasUnmetDependency(flag, new Set(chosen))) {
           chosen.splice(chosen.indexOf(flag), 1);
           changed = true;
         }
       }
     }
     return chosen;
+  }
+
+  function hasUnmetDependency(
+    flag: SettableFlag,
+    chosen: ReadonlySet<AnvilFlag>,
+  ): boolean {
+    const spec = getFlagSpec(flag);
+    return (
+      spec.requires.some((required) => !chosen.has(required)) ||
+      (spec.requiresAnyOf.length > 0 &&
+        !spec.requiresAnyOf.some((c) => chosen.has(c)))
+    );
   }
 
   it("the greedy maximal set is large and builds", () => {

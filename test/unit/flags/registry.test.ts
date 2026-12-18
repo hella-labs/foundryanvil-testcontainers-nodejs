@@ -8,6 +8,7 @@ import {
   isAnvilFlag,
 } from "../../../src";
 import { SETTABLE_FLAGS } from "../../helpers/setters";
+import { byCodePoint } from "../../../src/text";
 
 const HELP_FILE = path.resolve(__dirname, "../../fixtures/anvil-help.txt");
 /** The options reference of the docs site (tables generated from this registry). */
@@ -26,6 +27,7 @@ function flagsInHelp(): Set<string> {
     flags.add(match[1]);
   }
   // Short forms are printed as "-a, --accounts".
+  // eslint-disable-next-line sonarjs/super-linear-regex -- a checked-in fixture (anvil --help)
   for (const match of text.matchAll(/^\s*(-[a-zA-Z]),\s+--/gm)) {
     flags.add(match[1]);
   }
@@ -98,17 +100,17 @@ describe("anvil flag registry", () => {
 
   it("mirrors anvil's clap rules", () => {
     const conflicts = (flag: AnvilFlag) => [...getFlagSpec(flag).conflicts];
-    expect(conflicts("--mnemonic").sort()).toEqual([
+    expect(conflicts("--mnemonic").sort(byCodePoint)).toEqual([
       "--mnemonic-random",
       "--mnemonic-seed-unsafe",
     ]);
     expect(conflicts("--no-mining")).toEqual(["--block-time"]);
-    expect(conflicts("--state").sort()).toEqual([
+    expect(conflicts("--state").sort(byCodePoint)).toEqual([
       "--dump-state",
       "--init",
       "--load-state",
     ]);
-    expect(conflicts("--init").sort()).toEqual([
+    expect(conflicts("--init").sort(byCodePoint)).toEqual([
       "--dump-state",
       "--load-state",
       "--preserve-historical-states",
@@ -123,10 +125,17 @@ describe("anvil flag registry", () => {
     expect(conflicts("--disable-code-size-limit")).toEqual([
       "--code-size-limit",
     ]);
-    expect(conflicts("--quiet").sort()).toEqual(["--json", "--verbosity"]);
-    expect(conflicts("--md").sort()).toEqual(["--json"]);
+    expect(conflicts("--quiet").sort(byCodePoint)).toEqual([
+      "--json",
+      "--verbosity",
+    ]);
+    expect(conflicts("--md").sort(byCodePoint)).toEqual(["--json"]);
     expect(conflicts("--celo")).toEqual(["--optimism"]);
-    expect(conflicts("--json").sort()).toEqual(["--color", "--md", "--quiet"]);
+    expect(conflicts("--json").sort(byCodePoint)).toEqual([
+      "--color",
+      "--md",
+      "--quiet",
+    ]);
 
     expect(getFlagSpec("--mixed-mining").requires).toEqual(["--block-time"]);
     for (const flag of [
@@ -157,7 +166,7 @@ describe("anvil flag registry", () => {
     const stricter = ANVIL_FLAG_LIST.filter(
       (spec) => spec.stricterThanAnvil,
     ).map((spec) => spec.flag);
-    expect(stricter.sort()).toEqual([
+    expect([...stricter].sort(byCodePoint)).toEqual([
       "--mixed-mining",
       "--preserve-historical-states",
       "--state-interval",
@@ -183,7 +192,9 @@ describe("anvil flag registry", () => {
     const configurable = ANVIL_FLAG_LIST.filter((spec) => !spec.managed).map(
       (spec) => spec.flag,
     );
-    expect([...SETTABLE_FLAGS].sort()).toEqual([...configurable].sort());
+    expect([...SETTABLE_FLAGS].sort(byCodePoint)).toEqual(
+      [...configurable].sort(byCodePoint),
+    );
   });
 
   it("is fully documented in the docs reference (`pnpm docs:sync` regenerates it)", () => {

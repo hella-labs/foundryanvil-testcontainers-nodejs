@@ -84,6 +84,71 @@ export interface AnvilDiagnosticsContext {
 export type TestFrameworkContext =
   { readonly task: unknown } | { readonly currentTest: unknown };
 
+/** `directory` relative to the working directory when inside it. */
+function shownDirectory(directory: string): string {
+  const relative = path.relative(process.cwd(), directory);
+  return relative && !relative.startsWith("..") && !path.isAbsolute(relative)
+    ? relative
+    : directory;
+}
+
+/** What a test's artifact folder holds, for its `summary.txt`. */
+interface ArtifactsContents {
+  readonly excerpt: readonly string[];
+  readonly logLines: number | undefined;
+  readonly quietLogs: boolean;
+  readonly receipts: boolean;
+  readonly callTraces: boolean;
+  readonly opcodeTraces: boolean;
+  readonly state: boolean;
+  readonly stateError: string | undefined;
+}
+
+function artifactsSummary(
+  report: AnvilTestReport,
+  contents: ArtifactsContents,
+): string {
+  const lines = [formatReport(report), ""];
+  if (contents.excerpt.length > 0) {
+    lines.push(
+      "Node log about this test's transactions (full log: anvil.log):",
+      ...contents.excerpt.map((l) => `  ${l}`),
+      "",
+    );
+  }
+  const logScope =
+    contents.logLines === undefined ? "all" : `last ${contents.logLines}`;
+  const quietNote = contents.quietLogs
+    ? " – empty: anvil ran with --quiet"
+    : "";
+  lines.push(
+    "Files:",
+    "  summary.txt   this summary",
+    "  report.json   the full report: test, run and node metadata, gas, JSON-RPC call log, hints",
+    `  anvil.log     the node's log (${logScope} lines)${quietNote}`,
+    "  txpool.json   transaction pool when the test ended (pending and queued)",
+    "  node.json     anvil command line, anvil_nodeInfo and anvil_metadata",
+  );
+  if (contents.receipts)
+    lines.push("  receipts.json receipts of the test's transactions");
+  if (contents.callTraces)
+    lines.push(
+      "  traces/       call traces (debug_traceTransaction callTracer) per transaction",
+    );
+  if (contents.opcodeTraces)
+    lines.push(
+      "               and opcode steps (*.opcodes.json) of reverted transactions",
+    );
+  if (contents.state)
+    lines.push(
+      "  state.json    chain state: `anvil --load-state state.json` to reproduce",
+    );
+  if (contents.stateError)
+    lines.push(`  (state dump failed: ${contents.stateError})`);
+  lines.push("");
+  return lines.join("\n");
+}
+
 function errorInfo(error: unknown): TestMetadata["error"] {
   if (error === undefined) return undefined;
   if (
@@ -662,10 +727,7 @@ export class AnvilDiagnostics {
           collected.profile,
           metadata,
           warnings,
-          // Hints are for failures and exceeded budgets; a clean pass has none.
-          failed || warnings.length > 0
-            ? remediationHints({ profile: collected.profile, error, warnings })
-            : [],
+          this.#hintsWithoutArtifacts(collected, failed, warnings, error),
         );
     this.#reports.push(report);
     for (const warning of warnings) this.#warn(warning, metadata.file);
@@ -701,6 +763,17 @@ export class AnvilDiagnostics {
     };
   }
 
+  /** Hints are for failures and exceeded budgets; a clean pass has none. */
+  #hintsWithoutArtifacts(
+    collected: CollectedProfile,
+    failed: boolean,
+    warnings: readonly DiagnosticsWarning[],
+    error: unknown,
+  ): string[] {
+    if (!failed && warnings.length === 0) return [];
+    return remediationHints({ profile: collected.profile, error, warnings });
+  }
+
   async #writeArtifacts(
     collected: CollectedProfile,
     test: TestMetadata,
@@ -708,7 +781,6 @@ export class AnvilDiagnostics {
     error: unknown,
   ): Promise<AnvilTestReport> {
     const { configuration } = this;
-    const { verbosity } = configuration;
     const { profile } = collected;
     const transactions = profile.gas.transactions;
     const mined = transactions
@@ -718,6 +790,98 @@ export class AnvilDiagnostics {
       )
       .map((tx) => tx.hash as Hex);
 
+    const node = await this.#queryNode(configuration.verbosity);
+    const traces = collected.callTraces;
+    if (configuration.verbosity !== "minimal") {
+      const limit = configuration.gas
+        ? Math.max(configuration.gas.maxTracedTransactions, 1)
+        : 20;
+      await fetchCallTraces(this.#rpc, mined.slice(0, limit), traces);
+    }
+
+    const log = await this.#context
+      .readLogs(configuration.logLines)
+      .catch(
+        (cause: unknown) =>
+          `(could not read the node's log: ${messageOf(cause)})`,
+      );
+    const quietLogs = this.#context.anvil.quiet;
+    const { state, stateError } = configuration.stateDump
+      ? await this.#dumpState()
+      : {};
+
+    const directory = path.join(configuration.outputDir, ...test.id.split("/"));
+    const hints = remediationHints({
+      profile,
+      error,
+      warnings,
+      pool: node.pool,
+      quietLogs,
+      traceFiles: traces.size > 0,
+    });
+    const nodeMetadata = this.#node(node.blockNumber);
+    const report = this.#report(profile, test, warnings, hints, {
+      node: nodeMetadata,
+      artifactsDir: shownDirectory(directory),
+    });
+
+    const json = (value: unknown) => `${safeJson(value, 2)}\n`;
+    const files: Record<string, string | Buffer> = {
+      "report.json": json(report),
+      "anvil.log": log,
+      "txpool.json": json(node.txpool),
+      "node.json": json({
+        command: this.#context.anvil.command,
+        ...node.info,
+      }),
+    };
+    const receipts: Record<string, RawReceipt | undefined> = {};
+    for (const hash of mined)
+      receipts[hash] = this.#recorder.cachedReceipt(hash);
+    if (mined.length > 0) files["receipts.json"] = json(receipts);
+    for (const [hash, frame] of traces)
+      files[`traces/${hash}.call.json`] = json(frame);
+    for (const [hash, steps] of collected.structLogs) {
+      files[`traces/${hash}.opcodes.json`] = json(steps);
+    }
+    if (state) files["state.json"] = state;
+
+    const excerpt = relevantLogLines(
+      log,
+      transactions
+        .map((tx) => tx.hash)
+        .filter((hash): hash is Hex => Boolean(hash)),
+    );
+    files["summary.txt"] = artifactsSummary(report, {
+      excerpt,
+      logLines: configuration.logLines,
+      quietLogs,
+      receipts: mined.length > 0,
+      callTraces: traces.size > 0,
+      opcodeTraces: collected.structLogs.size > 0,
+      state: Boolean(state),
+      stateError,
+    });
+    try {
+      writeFiles(directory, files);
+    } catch (cause: unknown) {
+      this.#stderr(
+        `[anvil-diagnostics] could not write artifacts to ${directory}: ${messageOf(cause)}\n`,
+      );
+      return this.#report(profile, test, warnings, hints, {
+        node: nodeMetadata,
+      });
+    }
+    return report;
+  }
+
+  /** Pool, node info and metadata, block number and client version, in one batch. */
+  async #queryNode(verbosity: DiagnosticsConfiguration["verbosity"]): Promise<{
+    pool?: { pending: number; queued: number };
+    blockNumber?: number;
+    txpool: Record<string, unknown>;
+    info: { nodeInfo: unknown; metadata: unknown };
+  }> {
     const [
       status,
       nodeInfo,
@@ -739,143 +903,39 @@ export class AnvilDiagnostics {
       this.#clientVersion = clientVersion.result;
     const poolStatus = status.result as
       { pending?: Hex; queued?: Hex } | undefined;
-    const pool = poolStatus
-      ? {
-          pending: Number(BigInt(poolStatus.pending ?? "0x0")),
-          queued: Number(BigInt(poolStatus.queued ?? "0x0")),
-        }
-      : undefined;
+    return {
+      ...(poolStatus
+        ? {
+            pool: {
+              pending: Number(BigInt(poolStatus.pending ?? "0x0")),
+              queued: Number(BigInt(poolStatus.queued ?? "0x0")),
+            },
+          }
+        : {}),
+      ...(typeof blockNumber.result === "string"
+        ? { blockNumber: Number(BigInt(blockNumber.result)) }
+        : {}),
+      txpool: {
+        status: status.result ?? status.error,
+        ...(content ? { content: content.result ?? content.error } : {}),
+        ...(inspect ? { inspect: inspect.result ?? inspect.error } : {}),
+      },
+      info: {
+        nodeInfo: nodeInfo.result ?? nodeInfo.error,
+        metadata: metadata.result ?? metadata.error,
+      },
+    };
+  }
 
-    const traces = collected.callTraces;
-    if (verbosity !== "minimal") {
-      const limit = configuration.gas
-        ? Math.max(configuration.gas.maxTracedTransactions, 1)
-        : 20;
-      await fetchCallTraces(this.#rpc, mined.slice(0, limit), traces);
-    }
-
-    const log = await this.#context
-      .readLogs(configuration.logLines)
-      .catch(
-        (cause: unknown) =>
-          `(could not read the node's log: ${messageOf(cause)})`,
-      );
-    const quietLogs = this.#context.anvil.quiet;
-
-    let state: Buffer | undefined;
-    let stateError: string | undefined;
-    if (configuration.stateDump) {
-      const [dump] = await this.#rpc([{ method: "anvil_dumpState" }]);
-      try {
-        if (typeof dump.result !== "string")
-          throw new Error(dump.error?.message ?? "no state");
-        state = this.#context.decodeState(dump.result as HexString);
-      } catch (cause: unknown) {
-        stateError = messageOf(cause);
-      }
-    }
-
-    const directory = path.join(configuration.outputDir, ...test.id.split("/"));
-    const relative = path.relative(process.cwd(), directory);
-    const shownDir =
-      relative && !relative.startsWith("..") && !path.isAbsolute(relative)
-        ? relative
-        : directory;
-    const hints = remediationHints({
-      profile,
-      error,
-      warnings,
-      pool,
-      quietLogs,
-      traceFiles: traces.size > 0,
-    });
-    const report = this.#report(profile, test, warnings, hints, {
-      node: this.#node(
-        typeof blockNumber.result === "string"
-          ? Number(BigInt(blockNumber.result))
-          : undefined,
-      ),
-      artifactsDir: shownDir,
-    });
-
-    const files: Record<string, string | Buffer> = {};
-    const json = (value: unknown) => `${safeJson(value, 2)}\n`;
-    files["report.json"] = json(report);
-    files["anvil.log"] = log;
-    files["txpool.json"] = json({
-      status: status.result ?? status.error,
-      ...(content ? { content: content.result ?? content.error } : {}),
-      ...(inspect ? { inspect: inspect.result ?? inspect.error } : {}),
-    });
-    files["node.json"] = json({
-      command: this.#context.anvil.command,
-      nodeInfo: nodeInfo.result ?? nodeInfo.error,
-      metadata: metadata.result ?? metadata.error,
-    });
-    const receipts: Record<string, RawReceipt | undefined> = {};
-    for (const hash of mined)
-      receipts[hash] = this.#recorder.cachedReceipt(hash);
-    if (mined.length > 0) files["receipts.json"] = json(receipts);
-    for (const [hash, frame] of traces)
-      files[`traces/${hash}.call.json`] = json(frame);
-    for (const [hash, steps] of collected.structLogs) {
-      files[`traces/${hash}.opcodes.json`] = json(steps);
-    }
-    if (state) files["state.json"] = state;
-
-    const excerpt = relevantLogLines(
-      log,
-      transactions
-        .map((tx) => tx.hash)
-        .filter((hash): hash is Hex => Boolean(hash)),
-    );
-    files["summary.txt"] = [
-      formatReport(report),
-      "",
-      ...(excerpt.length > 0
-        ? [
-            "Node log about this test's transactions (full log: anvil.log):",
-            ...excerpt.map((l) => `  ${l}`),
-            "",
-          ]
-        : []),
-      "Files:",
-      "  summary.txt   this summary",
-      "  report.json   the full report: test, run and node metadata, gas, JSON-RPC call log, hints",
-      `  anvil.log     the node's log (${configuration.logLines === undefined ? "all" : `last ${configuration.logLines}`} lines)${quietLogs ? " – empty: anvil ran with --quiet" : ""}`,
-      "  txpool.json   transaction pool when the test ended (pending and queued)",
-      "  node.json     anvil command line, anvil_nodeInfo and anvil_metadata",
-      ...(mined.length > 0
-        ? ["  receipts.json receipts of the test's transactions"]
-        : []),
-      ...(traces.size > 0
-        ? [
-            "  traces/       call traces (debug_traceTransaction callTracer) per transaction",
-          ]
-        : []),
-      ...(collected.structLogs.size > 0
-        ? [
-            "               and opcode steps (*.opcodes.json) of reverted transactions",
-          ]
-        : []),
-      ...(state
-        ? [
-            "  state.json    chain state: `anvil --load-state state.json` to reproduce",
-          ]
-        : []),
-      ...(stateError ? [`  (state dump failed: ${stateError})`] : []),
-      "",
-    ].join("\n");
+  async #dumpState(): Promise<{ state?: Buffer; stateError?: string }> {
+    const [dump] = await this.#rpc([{ method: "anvil_dumpState" }]);
     try {
-      writeFiles(directory, files);
+      if (typeof dump.result !== "string")
+        throw new Error(dump.error?.message ?? "no state");
+      return { state: this.#context.decodeState(dump.result as HexString) };
     } catch (cause: unknown) {
-      this.#stderr(
-        `[anvil-diagnostics] could not write artifacts to ${directory}: ${messageOf(cause)}\n`,
-      );
-      const { artifactsDir: _dropped, ...unwritten } = report;
-      return unwritten;
+      return { stateError: messageOf(cause) };
     }
-    return report;
   }
 
   #export(
@@ -883,7 +943,10 @@ export class AnvilDiagnostics {
     formats: readonly DiagnosticsReportFormat[],
     directory: string,
   ): string[] {
-    const base = `suite-report${this.#suiteInstance > 1 ? `-${this.#suiteInstance}` : ""}`;
+    const base =
+      this.#suiteInstance > 1
+        ? `suite-report-${this.#suiteInstance}`
+        : "suite-report";
     const files: Record<string, string> = {};
     if (formats.includes("json"))
       files[`${base}.json`] = `${safeJson(report, 2)}\n`;

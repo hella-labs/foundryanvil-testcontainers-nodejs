@@ -196,6 +196,62 @@ function emptyGas(status: OpcodeProfilingStatus): GasProfile {
   };
 }
 
+type OpcodeProfile = ReturnType<typeof profileOpcodes>["profile"];
+
+/** Each hash once, in the order sent; rejected sends (no hash) all kept. */
+function uniqueTransactions(
+  transactions: readonly TrackedTransaction[],
+): TrackedTransaction[] {
+  const seen = new Set<string>();
+  return transactions.filter((tx) => {
+    if (!tx.hash) return true;
+    const key = tx.hash.toLowerCase();
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+}
+
+/** Receipts of the mined transactions: cached ones, then one batch for the rest. */
+async function fetchReceipts(
+  tracked: readonly TrackedTransaction[],
+  recorder: CollectContext["recorder"],
+  rpc: CollectContext["rpc"],
+): Promise<Map<Hex, RawReceipt>> {
+  const receipts = new Map<Hex, RawReceipt>();
+  const missing: Hex[] = [];
+  for (const { hash } of tracked) {
+    if (!hash) continue;
+    const cached = recorder.cachedReceipt(hash);
+    if (cached) receipts.set(hash, cached);
+    else missing.push(hash);
+  }
+  const answers = await rpc(
+    missing.map((hash) => ({
+      method: "eth_getTransactionReceipt",
+      params: [hash],
+    })),
+  );
+  answers.forEach(({ result }, index) => {
+    const receipt = result as RawReceipt | null | undefined;
+    if (receipt && typeof receipt.status === "string") {
+      receipts.set(missing[index], receipt);
+      recorder.cacheReceipt(receipt);
+    }
+  });
+  return receipts;
+}
+
+function opcodeProfilingStatus(
+  gasSettings: { readonly opcodes: unknown },
+  stepsTracing: boolean | undefined,
+  minedCount: number,
+): OpcodeProfilingStatus {
+  if (gasSettings.opcodes === false) return "off";
+  if (!stepsTracing) return "unavailable";
+  return minedCount === 0 ? "none" : "collected";
+}
+
 /** @internal Collects the gas and JSON-RPC profile of `scope`. */
 export async function collectProfile(
   scope: ProfileScope,
@@ -224,55 +280,25 @@ export async function collectProfile(
     };
   }
 
-  // Each hash once, in the order sent.
-  const seen = new Set<string>();
-  const tracked = scope.transactions.filter((tx) => {
-    if (!tx.hash) return true;
-    const key = tx.hash.toLowerCase();
-    if (seen.has(key)) return false;
-    seen.add(key);
-    return true;
-  });
-
-  const receipts = new Map<Hex, RawReceipt>();
-  const missing: Hex[] = [];
-  for (const { hash } of tracked) {
-    if (!hash) continue;
-    const cached = recorder.cachedReceipt(hash);
-    if (cached) receipts.set(hash, cached);
-    else missing.push(hash);
-  }
-  const answers = await rpc(
-    missing.map((hash) => ({
-      method: "eth_getTransactionReceipt",
-      params: [hash],
-    })),
-  );
-  answers.forEach(({ result }, index) => {
-    const receipt = result as RawReceipt | null | undefined;
-    if (receipt && typeof receipt.status === "string") {
-      receipts.set(missing[index], receipt);
-      recorder.cacheReceipt(receipt);
-    }
-  });
+  const tracked = uniqueTransactions(scope.transactions);
+  const receipts = await fetchReceipts(tracked, recorder, rpc);
 
   const reverted = [...receipts.entries()]
     .filter(([, receipt]) => receipt.status === "0x0")
     .map(([hash]) => hash);
   if (reverted.length > 0) await fetchCallTraces(rpc, reverted, callTraces);
 
-  const mined = [...receipts.keys()];
-  let status: OpcodeProfilingStatus;
-  const perTransaction = new Map<
-    Hex,
-    ReturnType<typeof profileOpcodes>["profile"]
-  >();
-  if (gasSettings.opcodes === false) status = "off";
-  else if (!context.stepsTracing) status = "unavailable";
-  else if (mined.length === 0) status = "none";
-  else {
-    status = "collected";
-    const traced = mined.slice(0, gasSettings.maxTracedTransactions);
+  const perTransaction = new Map<Hex, OpcodeProfile>();
+  const status = opcodeProfilingStatus(
+    gasSettings,
+    context.stepsTracing,
+    receipts.size,
+  );
+  if (status === "collected") {
+    const traced = [...receipts.keys()].slice(
+      0,
+      gasSettings.maxTracedTransactions,
+    );
     const logs = await fetchStructLogs(rpc, traced);
     for (const [hash, steps] of logs) {
       const gasUsed = num(receipts.get(hash)?.gasUsed) ?? 0;
@@ -321,35 +347,43 @@ export async function collectProfile(
   };
 }
 
+/** What is known of a transaction whatever its status. */
+function transactionBase(
+  tx: TrackedTransaction,
+  receipt: RawReceipt | undefined,
+  registry: AbiRegistry,
+) {
+  // A recipient rules a deployment out; without one, the receipt decides.
+  const deploy =
+    tx.to === null ||
+    (tx.to === undefined && Boolean(receipt?.contractAddress));
+  const from = receipt?.from ?? tx.from;
+  const to = receipt ? (receipt.to ?? null) : tx.to;
+  const fn = deploy ? "deploy" : registry.functionName(tx.data);
+  return {
+    method: tx.method,
+    ...(tx.hash ? { hash: tx.hash } : {}),
+    ...(from ? { from } : {}),
+    ...(tx.to !== undefined || receipt ? { to } : {}),
+    ...(deploy && receipt?.contractAddress
+      ? { contractAddress: receipt.contractAddress }
+      : {}),
+    ...(deploy || tx.data ? { function: fn } : {}),
+    ...(tx.gasLimit === undefined ? {} : { gasLimit: tx.gasLimit }),
+  };
+}
+
 function describeTransaction(
   tx: TrackedTransaction,
   receipt: RawReceipt | undefined,
   context: {
     registry: AbiRegistry;
     callTraces: Map<Hex, CallFrame>;
-    opcodes?: TransactionGas["opcodes"];
+    opcodes?: NonNullable<TransactionGas["opcodes"]>;
   },
 ): TransactionGas {
   const { registry } = context;
-  // A recipient rules a deployment out; without one, the receipt decides.
-  const deploy =
-    tx.to === null ||
-    (tx.to === undefined && Boolean(receipt?.contractAddress));
-  const base = {
-    method: tx.method,
-    ...(tx.hash ? { hash: tx.hash } : {}),
-    ...((receipt?.from ?? tx.from) ? { from: receipt?.from ?? tx.from } : {}),
-    ...(tx.to !== undefined || receipt
-      ? { to: receipt ? (receipt.to ?? null) : tx.to }
-      : {}),
-    ...(deploy && receipt?.contractAddress
-      ? { contractAddress: receipt.contractAddress }
-      : {}),
-    ...(deploy || tx.data
-      ? { function: deploy ? "deploy" : registry.functionName(tx.data) }
-      : {}),
-    ...(tx.gasLimit === undefined ? {} : { gasLimit: tx.gasLimit }),
-  };
+  const base = transactionBase(tx, receipt, registry);
   if (!tx.hash) {
     const revert = registry.decodeRevert(tx.revertData);
     return {

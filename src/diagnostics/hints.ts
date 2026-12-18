@@ -89,7 +89,10 @@ function short(hash: string | undefined): string {
 function describe(tx: TransactionGas): string {
   const target = tx.function ?? "transaction";
   const where = tx.contractAddress ?? tx.to;
-  return `${target}${tx.hash ? ` ${short(tx.hash)}` : ""}${where ? ` on ${where}` : ""}`;
+  const parts = [target];
+  if (tx.hash) parts.push(short(tx.hash));
+  if (where) parts.push(`on ${where}`);
+  return parts.join(" ");
 }
 
 function revertHints(tx: TransactionGas, traceFiles: boolean): string[] {
@@ -99,8 +102,12 @@ function revertHints(tx: TransactionGas, traceFiles: boolean): string[] {
     /out of gas/i.test(reason) ||
     (tx.gasLimit !== undefined && tx.gasUsed >= tx.gasLimit)
   ) {
+    const used =
+      tx.gasLimit === undefined
+        ? String(tx.gasUsed)
+        : `${tx.gasUsed} of ${tx.gasLimit}`;
     hints.push(
-      `It ran out of gas (used ${tx.gasUsed}${tx.gasLimit === undefined ? "" : ` of ${tx.gasLimit}`}): omit or raise its gas limit, or look for unbounded loops.`,
+      `It ran out of gas (used ${used}): omit or raise its gas limit, or look for unbounded loops.`,
     );
   } else if (tx.revert?.errorName === "Panic") {
     hints.push(
@@ -119,14 +126,17 @@ function revertHints(tx: TransactionGas, traceFiles: boolean): string[] {
   return hints;
 }
 
-/** @internal Hints for a test, most specific first. */
-export function remediationHints(input: HintInput): string[] {
-  const { profile } = input;
-  const hints: string[] = [];
-  const add = (hint: string) => {
-    if (!hints.includes(hint)) hints.push(hint);
-  };
+type AddHint = (hint: string) => void;
 
+function messageHints(text: string, add: AddHint): void {
+  for (const [pattern, hint] of MESSAGE_HINTS) {
+    if (pattern.test(text)) add(hint);
+  }
+}
+
+/** Reverted and rejected transactions, and calls that would revert. */
+function transactionHints(input: HintInput, add: AddHint): void {
+  const { profile } = input;
   const transactions = profile.gas.transactions;
   for (const tx of transactions
     .filter((t) => t.status === "reverted")
@@ -136,12 +146,10 @@ export function remediationHints(input: HintInput): string[] {
   for (const tx of transactions
     .filter((t) => t.status === "rejected")
     .slice(0, 5)) {
-    add(
-      `${describe(tx)}${tx.from ? ` from ${tx.from}` : ""} was rejected by the node: ${tx.revert?.reason ?? tx.error ?? "unknown error"}.`,
-    );
-    for (const [pattern, hint] of MESSAGE_HINTS) {
-      if (pattern.test(tx.error ?? "")) add(hint);
-    }
+    const sender = tx.from ? ` from ${tx.from}` : "";
+    const reason = tx.revert?.reason ?? tx.error ?? "unknown error";
+    add(`${describe(tx)}${sender} was rejected by the node: ${reason}.`);
+    messageHints(tx.error ?? "", add);
   }
   for (const failure of profile.rpc.failures
     .filter(
@@ -159,32 +167,42 @@ export function remediationHints(input: HintInput): string[] {
     input.pool?.pending ??
     transactions.filter((t) => t.status === "pending").length;
   if (pending > 0) {
+    const where = input.pool ? " in the pool (see txpool.json)" : "";
     add(
-      `${pending} transaction(s) still pending${input.pool ? " in the pool (see txpool.json)" : ""}: automine is off, or they cannot be mined (nonce gap, fee too low). Mine with anvil.mine() or wait with anvil.confirm(hash).`,
+      `${pending} transaction(s) still pending${where}: automine is off, or they cannot be mined (nonce gap, fee too low). Mine with anvil.mine() or wait with anvil.confirm(hash).`,
     );
   }
+}
 
+function errorText(error: unknown): string {
+  if (error instanceof Error) return `${error.name} ${error.message}`;
+  return error === undefined ? "" : messageOf(error);
+}
+
+/** The test's error (by code and by message) and failed JSON-RPC calls. */
+function errorHints(input: HintInput, add: AddHint): void {
   const error = input.error as { code?: unknown; name?: unknown } | undefined;
   const code = typeof error?.code === "string" ? error.code : undefined;
   if (code && code in CODE_HINTS)
     add(CODE_HINTS[code as AnvilTestClientErrorCode]!);
   const messages = [
-    error instanceof Error
-      ? `${error.name} ${error.message}`
-      : input.error === undefined
-        ? ""
-        : messageOf(input.error),
-    ...profile.rpc.failures.map((f) => `${f.code ?? ""} ${f.message}`),
+    errorText(input.error),
+    ...input.profile.rpc.failures.map((f) => `${f.code ?? ""} ${f.message}`),
   ].join("\n");
-  for (const [pattern, hint] of MESSAGE_HINTS) {
-    if (pattern.test(messages)) add(hint);
-  }
+  messageHints(messages, add);
+}
 
-  for (const warning of input.warnings ?? []) {
+/** Exceeded budgets: what used the most gas or repeated the most calls. */
+function budgetHints(input: HintInput, add: AddHint): void {
+  const { profile } = input;
+  const warnings = input.warnings ?? [];
+  for (const warning of warnings) {
     add(`Budget exceeded: ${warning.message}.`);
   }
-  if ((input.warnings ?? []).some((w) => w.threshold.startsWith("gas"))) {
-    const top = [...transactions].sort((a, b) => b.gasUsed - a.gasUsed)[0];
+  if (warnings.some((w) => w.threshold.startsWith("gas"))) {
+    const top = [...profile.gas.transactions].sort(
+      (a, b) => b.gasUsed - a.gasUsed,
+    )[0];
     if (top) add(`Most gas: ${describe(top)} used ${top.gasUsed}.`);
     const op = profile.gas.opcodes[0];
     if (op) {
@@ -193,7 +211,7 @@ export function remediationHints(input: HintInput): string[] {
       );
     }
   }
-  if ((input.warnings ?? []).some((w) => w.threshold.startsWith("duplicate"))) {
+  if (warnings.some((w) => w.threshold.startsWith("duplicate"))) {
     const top = profile.rpc.duplicates[0];
     if (top) {
       add(
@@ -201,7 +219,12 @@ export function remediationHints(input: HintInput): string[] {
       );
     }
   }
+}
 
+/** What the diagnostics could not capture, and how to capture it. */
+function captureHints(input: HintInput, add: AddHint): void {
+  const { profile } = input;
+  const transactions = profile.gas.transactions;
   const interesting =
     transactions.some((t) => t.status === "reverted") ||
     (input.warnings ?? []).some((w) => w.threshold.startsWith("gas"));
@@ -224,10 +247,22 @@ export function remediationHints(input: HintInput): string[] {
       "anvil ran with --quiet, so anvil.log is empty: remove logs.quiet() to capture the node's log in failure artifacts.",
     );
   }
+}
+
+/** @internal Hints for a test, most specific first. */
+export function remediationHints(input: HintInput): string[] {
+  const hints: string[] = [];
+  const add: AddHint = (hint) => {
+    if (!hints.includes(hint)) hints.push(hint);
+  };
+  transactionHints(input, add);
+  errorHints(input, add);
+  budgetHints(input, add);
+  captureHints(input, add);
   if (
     hints.length === 0 &&
     input.error !== undefined &&
-    profile.rpc.errors === 0
+    input.profile.rpc.errors === 0
   ) {
     add(
       "No transaction reverted and no JSON-RPC call failed: the failure is in the test's own expectations. Compare them with the receipts and the call log in report.json.",

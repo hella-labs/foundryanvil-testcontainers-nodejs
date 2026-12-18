@@ -11,6 +11,7 @@ import {
   testSlug,
   writeFiles,
 } from "../../../src/diagnostics/artifacts-writer";
+import { byCodePoint } from "../../../src/text";
 
 describe("artifact names", () => {
   it("makes filesystem-safe, readable slugs", () => {
@@ -84,7 +85,7 @@ describe("artifact files", () => {
     fs.writeFileSync(path.join(target, "stale.txt"), "old");
     writeFiles(target, { "a.txt": "a", "traces/b.json": Buffer.from("{}") });
     expect(
-      fs.readdirSync(target, { recursive: true }).map(String).sort(),
+      fs.readdirSync(target, { recursive: true }).map(String).sort(byCodePoint),
     ).toEqual(["a.txt", "traces", path.join("traces", "b.json")]);
   });
 

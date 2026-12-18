@@ -94,6 +94,16 @@ export interface AnvilCheckpoint {
 /** Who a client from {@link StartedAnvilContainer.testClientFor} acts as. */
 export type TestClientAccountInput = Address | Account | { address: Address };
 
+/** The startup client's account when known without asking the node. */
+// eslint-disable-next-line sonarjs/function-return-type -- viem takes an Account or an Address
+function accountOf(
+  spec: TestClientAccountSpec | undefined,
+): Account | Address | undefined {
+  if (spec?.kind === "local") return spec.account;
+  if (spec?.kind === "address") return spec.address;
+  return undefined;
+}
+
 /**
  * A running anvil node: a pre-configured viem {@link testClient}, fluent
  * {@link cheats}, and helpers for accounts, transactions, time, snapshots,
@@ -141,14 +151,8 @@ export class StartedAnvilContainer<
       details.rpcUrl,
       this.clientConfiguration.chain,
     );
-    const spec = this.clientConfiguration.account;
     this._testClient = this.buildClient(this.clientConfiguration, {
-      account:
-        spec?.kind === "local"
-          ? spec.account
-          : spec?.kind === "address"
-            ? spec.address
-            : undefined,
+      account: accountOf(this.clientConfiguration.account),
     });
   }
 

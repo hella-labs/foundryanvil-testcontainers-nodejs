@@ -3,6 +3,7 @@
  * verified against the real anvil parser by the tests.
  * @packageDocumentation
  */
+import { byCodePoint } from "../text";
 
 /** Help section in `anvil --help`. */
 export type FlagCategory =
@@ -703,7 +704,9 @@ function buildRegistry(): ReadonlyMap<AnvilFlag, FlagSpec> {
       Object.freeze({
         ...spec,
         aliases: Object.freeze([...(spec.aliases ?? [])]),
-        conflicts: Object.freeze([...conflicts.get(spec.flag)!].sort()),
+        conflicts: Object.freeze(
+          [...conflicts.get(spec.flag)!].sort(byCodePoint),
+        ),
         requires: Object.freeze([...(spec.requires ?? [])]),
         requiresAnyOf: Object.freeze([...(spec.requiresAnyOf ?? [])]),
         methods: Object.freeze([...spec.methods]),

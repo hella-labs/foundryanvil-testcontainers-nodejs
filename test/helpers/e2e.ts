@@ -162,7 +162,7 @@ const BOOT_TIMEOUT_MS = 15_000;
 const BOOT_CONCURRENCY = 8;
 
 function shellQuote(arg: string): string {
-  return `'${arg.replace(/'/g, `'\\''`)}'`;
+  return `'${arg.replace(/'/g, "'\\''")}'`;
 }
 
 // eslint-disable-next-line no-control-regex
@@ -376,13 +376,17 @@ export function parseCliOutput(
   cases: readonly CliCase[],
 ): CliResult[] {
   const results: CliResult[] = new Array<CliResult>(cases.length);
-  for (const match of output.matchAll(/^@@CASE (\d+) (\d+) ?(.*)$/gm)) {
-    const index = Number(match[1]);
-    const exitCode = Number(match[2]);
+  for (const line of output.split("\n")) {
+    if (!line.startsWith("@@CASE ")) continue;
+    // "@@CASE <index> <exit code> [stderr]"
+    const [indexText, exitText, ...rest] = line.slice(7).split(" ");
+    if (!/^\d+$/.test(indexText) || !/^\d+$/.test(exitText ?? "")) continue;
+    const index = Number(indexText);
+    const exitCode = Number(exitText);
     const booted = cases[index].mode === "boot" && exitCode === 124;
     results[index] = booted
       ? { booted: true, error: "" }
-      : { exitCode, booted: false, error: match[3].trim() };
+      : { exitCode, booted: false, error: rest.join(" ").trim() };
   }
   const missing = cases.length - results.filter(Boolean).length;
   if (missing > 0 || !output.includes("@@DONE")) {

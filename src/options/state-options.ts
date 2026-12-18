@@ -19,6 +19,8 @@ import {
 export const STATE_FLAGS = groupFlags("state");
 
 /** Container paths used for host files (directly under `/tmp`, writable by any user). */
+// Paths inside the anvil container, not on the host: no shared /tmp to race on.
+/* eslint-disable sonarjs/publicly-writable-directories */
 export const CONTAINER_FILE_PATHS = Object.freeze({
   "--load-state": "/tmp/anvil-load-state.json",
   "--init": "/tmp/anvil-genesis.json",
@@ -26,6 +28,7 @@ export const CONTAINER_FILE_PATHS = Object.freeze({
   "--state": "/tmp/anvil-state.json",
   "--config-out": "/tmp/anvil-config-out.json",
 } as const);
+/* eslint-enable sonarjs/publicly-writable-directories */
 
 type FileFlag = keyof typeof CONTAINER_FILE_PATHS;
 type Transfer = "import" | "export-on-start" | "export-on-stop" | "state";

@@ -1,5 +1,6 @@
 import { AnvilConfigurationError, AnvilFlag } from "../../../src";
 import { ANVIL_HOST, FlagStore } from "../../../src/flags/flag-store";
+import { byCodePoint } from "../../../src/text";
 
 describe("FlagStore", () => {
   let store: FlagStore;
@@ -125,6 +126,7 @@ describe("FlagStore", () => {
 
     it("allows re-setting the same flag", () => {
       store.set("--accounts", "1");
+      // eslint-disable-next-line sonarjs/no-element-overwrite -- overwriting is what this test checks
       store.set("--accounts", "2");
       expect(store.get("--accounts")).toBe("2");
     });
@@ -227,8 +229,11 @@ describe("FlagStore", () => {
     it("reports missing requirements", () => {
       store.set("--retries", "3");
       store.set("--mixed-mining", true);
-      const flags = store.violations().map((error) => error.flag);
-      expect(flags.sort()).toEqual(["--mixed-mining", "--retries"]);
+      const flags = store.violations().map((error) => String(error.flag));
+      expect([...flags].sort(byCodePoint)).toEqual([
+        "--mixed-mining",
+        "--retries",
+      ]);
     });
 
     it("reports requiresAnyOf once", () => {
@@ -252,7 +257,10 @@ describe("FlagStore", () => {
       const pairs = violations.map(
         (error) => `${error.flag}<>${error.relatedFlags[0]}`,
       );
-      expect(pairs.sort()).toEqual(["--json<>--md", "--json<>--quiet"]);
+      expect([...pairs].sort(byCodePoint)).toEqual([
+        "--json<>--md",
+        "--json<>--quiet",
+      ]);
     });
   });
 

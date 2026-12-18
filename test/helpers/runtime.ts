@@ -31,5 +31,6 @@ export function describeE2E(name: string, fn: () => void): void {
         "Run `pnpm test:e2e --no-docker` to run them against a local anvil binary (local testing only).\n",
     );
   }
+  // Skipped on purpose: no container runtime (reported above).
   describe.skip(name, fn);
 }

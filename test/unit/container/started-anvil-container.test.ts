@@ -476,7 +476,7 @@ describe("StartedAnvilContainer", () => {
       );
       const plain: HexString = `0x${Buffer.from("{}").toString("hex")}`;
       expect(decodeStateDump(plain).toString()).toBe("{}");
-      expect(decodeStateDump("0x").length).toBe(0);
+      expect(decodeStateDump("0x")).toHaveLength(0);
     });
   });
 
@@ -888,8 +888,8 @@ describe("StartedAnvilContainer", () => {
   });
 
   it("type: HexString helpers compile", () => {
-    const value: HexString = "0x01";
-    expect(value).toBe("0x01");
+    const value: HexString = `0x${"01"}`;
+    expect(value).toMatch(/^0x[0-9a-f]+$/);
   });
 });
 

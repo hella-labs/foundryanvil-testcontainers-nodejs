@@ -355,5 +355,6 @@ export abstract class OptionsGroup extends OptionsView {
 }
 
 function shellQuote(arg: string): string {
-  return /^[\w\-=./:@,]+$/.test(arg) ? arg : `'${arg.replace(/'/g, `'\\''`)}'`;
+  if (/^[\w\-=./:@,]+$/.test(arg)) return arg;
+  return `'${arg.replace(/'/g, "'\\''")}'`;
 }

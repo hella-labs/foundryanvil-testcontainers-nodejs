@@ -12,6 +12,7 @@ import {
 import type { AnvilTestHooks } from "../../../src";
 import { FakeStartedTestContainer } from "../../helpers/fake-started-container";
 import { MockRpcServer } from "../../helpers/mock-rpc-server";
+import { byCodePoint } from "../../../src/text";
 
 type Registered = { fn: () => Promise<void>; timeout?: number };
 
@@ -85,7 +86,7 @@ describe("useAnvil", () => {
     });
     rpc.calls.length = 0;
     await run("afterEach");
-    expect(rpc.calls.map((call) => call.method).sort()).toEqual([
+    expect(rpc.calls.map((call) => call.method).sort(byCodePoint)).toEqual([
       "anvil_dropAllTransactions",
       "evm_revert",
       "evm_snapshot",
@@ -343,9 +344,10 @@ describe("useAnvil", () => {
   it("throws an actionable error when used before start", () => {
     const { hooks } = fakeHooks();
     const anvil = useAnvil(startable(), { hooks });
+    const read = () => anvil.testClient;
     let error: unknown;
     try {
-      void anvil.testClient;
+      read();
     } catch (e) {
       error = e;
     }

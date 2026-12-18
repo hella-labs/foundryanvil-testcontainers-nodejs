@@ -45,6 +45,7 @@ describe("README", () => {
 
   it("shows only code synced from tested example regions", () => {
     const fences = [
+      // eslint-disable-next-line sonarjs/super-linear-regex -- the repository's own README
       ...README.matchAll(/^```(\w*)([^\n]*)\n([\s\S]*?)^```$/gm),
     ].filter(([, lang]) => !["shell", "bash", "sh", "text"].includes(lang));
     expect(fences.length).toBeGreaterThan(0);

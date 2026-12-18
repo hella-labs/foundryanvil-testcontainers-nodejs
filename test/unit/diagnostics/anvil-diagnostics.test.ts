@@ -12,6 +12,7 @@ import {
 import { testWarnings } from "../../../src/diagnostics/anvil-diagnostics";
 import { FakeStartedTestContainer } from "../../helpers/fake-started-container";
 import { MockRpcServer } from "../../helpers/mock-rpc-server";
+import { byCodePoint } from "../../../src/text";
 
 const HASH = `0x${"11".repeat(32)}`;
 const RECEIVER = "0x70997970C51812dc3A010C7d01b50e0d17dc79C8";
@@ -171,7 +172,9 @@ describe("AnvilDiagnostics", () => {
     expect(report.node.blockNumber).toBe(1);
     const dir = report.artifactsDir!;
     expect(path.isAbsolute(dir)).toBe(true); // outside the working directory: absolute
-    expect(fs.readdirSync(dir, { recursive: true }).map(String).sort()).toEqual(
+    expect(
+      fs.readdirSync(dir, { recursive: true }).map(String).sort(byCodePoint),
+    ).toEqual(
       [
         "anvil.log",
         "node.json",
@@ -181,7 +184,7 @@ describe("AnvilDiagnostics", () => {
         "traces",
         path.join("traces", `${HASH}.call.json`),
         "txpool.json",
-      ].sort(),
+      ].sort(byCodePoint),
     );
     const summary = fs.readFileSync(path.join(dir, "summary.txt"), "utf8");
     expect(summary).toContain("✖ FAILED · reverts");
@@ -224,7 +227,7 @@ describe("AnvilDiagnostics", () => {
       name: "minimal",
       status: "failed",
     }))!;
-    const smallFiles = fs.readdirSync(small.artifactsDir!).sort();
+    const smallFiles = fs.readdirSync(small.artifactsDir!).sort(byCodePoint);
     expect(smallFiles).not.toContain("traces"); // a successful transaction: no trace
     expect(
       JSON.parse(
@@ -436,7 +439,7 @@ describe("AnvilDiagnostics", () => {
     expect(first.rpc.methods.map((m) => m.method)).toEqual([
       "eth_sendTransaction",
     ]);
-    expect(second.rpc.methods.map((m) => m.method).sort()).toEqual([
+    expect(second.rpc.methods.map((m) => m.method).sort(byCodePoint)).toEqual([
       "eth_getBalance",
       "eth_sendTransaction", // the measured operation counts for its test too
     ]);
@@ -582,7 +585,7 @@ describe("AnvilDiagnostics", () => {
       "rpcCallsPerSuite",
     ]);
     const suiteDir = path.join(tmp, "test__unit__suite.test.ts");
-    expect(fs.readdirSync(suiteDir).sort()).toEqual(
+    expect(fs.readdirSync(suiteDir).sort(byCodePoint)).toEqual(
       expect.arrayContaining(["suite-report.json", "suite-report.txt"]),
     );
     expect(

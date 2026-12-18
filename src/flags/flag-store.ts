@@ -180,33 +180,48 @@ export class FlagStore {
     const errors: AnvilConfigurationError[] = [];
     for (const [flag] of this.entries()) {
       const spec = getFlagSpec(flag);
-      for (const other of spec.conflicts) {
-        if (this.values.has(other) && flag < other)
-          errors.push(conflictError(spec, getFlagSpec(other)));
-      }
-      for (const required of spec.requires) {
-        if (!this.values.has(required)) {
-          errors.push(
-            new AnvilConfigurationError(
-              `${flag} (${methodsOf(spec)}) requires ${required} (${methodsOf(getFlagSpec(required))}) to be configured as well`,
-              { flag, relatedFlags: [required] },
-            ),
-          );
-        }
-      }
-      if (
-        spec.requiresAnyOf.length > 0 &&
-        !spec.requiresAnyOf.some((c) => this.values.has(c))
-      ) {
-        errors.push(
-          new AnvilConfigurationError(
-            `${flag} (${methodsOf(spec)}) requires one of ${spec.requiresAnyOf.join(", ")} to be configured as well${spec.stricterThanAnvil ? ` – ${spec.stricterThanAnvil}` : ""}`,
-            { flag, relatedFlags: spec.requiresAnyOf },
-          ),
-        );
-      }
+      errors.push(
+        ...this.#conflicts(spec),
+        ...this.#missingRequired(spec),
+        ...this.#missingAnyOf(spec),
+      );
     }
     return errors;
+  }
+
+  /** Each conflicting pair once (from the flag that sorts first). */
+  #conflicts(spec: FlagSpec): AnvilConfigurationError[] {
+    return spec.conflicts
+      .filter((other) => this.values.has(other) && spec.flag < other)
+      .map((other) => conflictError(spec, getFlagSpec(other)));
+  }
+
+  #missingRequired(spec: FlagSpec): AnvilConfigurationError[] {
+    return spec.requires
+      .filter((required) => !this.values.has(required))
+      .map(
+        (required) =>
+          new AnvilConfigurationError(
+            `${spec.flag} (${methodsOf(spec)}) requires ${required} (${methodsOf(getFlagSpec(required))}) to be configured as well`,
+            { flag: spec.flag, relatedFlags: [required] },
+          ),
+      );
+  }
+
+  #missingAnyOf(spec: FlagSpec): AnvilConfigurationError[] {
+    if (
+      spec.requiresAnyOf.length === 0 ||
+      spec.requiresAnyOf.some((c) => this.values.has(c))
+    ) {
+      return [];
+    }
+    const note = spec.stricterThanAnvil ? ` – ${spec.stricterThanAnvil}` : "";
+    return [
+      new AnvilConfigurationError(
+        `${spec.flag} (${methodsOf(spec)}) requires one of ${spec.requiresAnyOf.join(", ")} to be configured as well${note}`,
+        { flag: spec.flag, relatedFlags: spec.requiresAnyOf },
+      ),
+    ];
   }
 
   /** Command line arguments without the executable. */

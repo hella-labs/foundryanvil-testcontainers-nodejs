@@ -33,7 +33,8 @@ function paxPath(content: Buffer): string | undefined {
   while (offset < content.length) {
     const space = content.indexOf(0x20, offset);
     const length = parseInt(content.subarray(offset, space).toString(), 10);
-    if (space === -1 || !(length > 0)) break;
+    // `length` may be NaN: `<= 0` alone would let it through.
+    if (space === -1 || Number.isNaN(length) || length <= 0) break;
     const record = content.subarray(space + 1, offset + length - 1).toString();
     if (record.startsWith("path=")) return record.slice(5);
     offset += length;

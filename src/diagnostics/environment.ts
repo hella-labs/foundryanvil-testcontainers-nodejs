@@ -8,6 +8,16 @@ import type { AnvilSuiteReport, RunMetadata } from "./types";
 
 const PROCESS_STARTED = new Date(Date.now() - process.uptime() * 1000);
 
+const STATUS_ICONS = { failed: "❌", passed: "✅", unknown: "❔" } as const;
+
+function runEnvironment(
+  github: boolean,
+  env: NodeJS.ProcessEnv,
+): RunMetadata["environment"] {
+  if (github) return "github-actions";
+  return env.CI ? "ci" : "local";
+}
+
 /** @internal Run metadata from the environment. */
 export function runMetadata(env: NodeJS.ProcessEnv = process.env): RunMetadata {
   const github = env.GITHUB_ACTIONS === "true";
@@ -27,7 +37,7 @@ export function runMetadata(env: NodeJS.ProcessEnv = process.env): RunMetadata {
   const worker = env.JEST_WORKER_ID ?? env.VITEST_POOL_ID;
   return {
     id,
-    environment: github ? "github-actions" : env.CI ? "ci" : "local",
+    environment: runEnvironment(github, env),
     ...(url ? { url } : {}),
     ...(env.GITHUB_SHA ? { commit: env.GITHUB_SHA } : {}),
     ...(env.GITHUB_HEAD_REF || env.GITHUB_REF_NAME
@@ -60,7 +70,8 @@ export function annotation(
     .filter((key) => properties[key])
     .map((key) => `${key}=${escapeProperty(properties[key]!)}`)
     .join(",");
-  return `::${level}${props ? ` ${props}` : ""}::${escapeData(message)}\n`;
+  const head = props ? `${level} ${props}` : level;
+  return `::${head}::${escapeData(message)}\n`;
 }
 
 /** @internal Markdown job summary of a suite. */
@@ -78,12 +89,16 @@ export function stepSummary(report: AnvilSuiteReport): string {
     "",
     "| | Test | Gas | Tx | JSON-RPC | Artifacts |",
     "|---|---|---:|---:|---:|---|",
-    ...report.testReports.map(
-      (test) =>
-        `| ${test.status === "failed" ? "❌" : test.status === "passed" ? "✅" : "❔"} | ${cell(test.name)} | ` +
+    ...report.testReports.map((test) => {
+      const artifacts = test.artifactsDir
+        ? `\`${cell(test.artifactsDir)}\``
+        : "";
+      return (
+        `| ${STATUS_ICONS[test.status]} | ${cell(test.name)} | ` +
         `${test.gas.toLocaleString("en-US")} | ${test.transactions} | ${test.rpcCalls} | ` +
-        `${test.artifactsDir ? `\`${cell(test.artifactsDir)}\`` : ""} |`,
-    ),
+        `${artifacts} |`
+      );
+    }),
   ];
   if (report.warnings.length > 0) {
     lines.push("", ...report.warnings.map((w) => `- ⚠️ ${cell(w.message)}`));

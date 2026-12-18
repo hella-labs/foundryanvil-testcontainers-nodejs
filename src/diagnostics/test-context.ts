@@ -31,14 +31,13 @@ let jestSymbol: symbol | undefined;
 function jestState(): { currentlyRunningTest?: JestTest | null } | undefined {
   const globals = globalThis as Record<symbol, unknown>;
   // jest-circus keeps its state under an unregistered symbol: find it once.
-  const symbol =
-    jestSymbol && jestSymbol in globals
-      ? jestSymbol
-      : (jestSymbol = Object.getOwnPropertySymbols(globalThis).find(
-          (candidate) => candidate.description === "JEST_STATE_SYMBOL",
-        ));
-  return symbol
-    ? (globals[symbol] as { currentlyRunningTest?: JestTest | null })
+  if (!jestSymbol || !(jestSymbol in globals)) {
+    jestSymbol = Object.getOwnPropertySymbols(globalThis).find(
+      (candidate) => candidate.description === "JEST_STATE_SYMBOL",
+    );
+  }
+  return jestSymbol
+    ? (globals[jestSymbol] as { currentlyRunningTest?: JestTest | null })
     : undefined;
 }
 
@@ -79,40 +78,36 @@ interface MochaTest {
   parent?: { file?: string };
 }
 
-/** @internal The outcome of the test whose `afterEach` is running. */
-export function detectTestOutcome(
-  thisArg?: unknown,
-  hookArg?: unknown,
-): TestOutcome {
-  const mocha = (thisArg as { currentTest?: MochaTest } | undefined)
-    ?.currentTest;
-  if (mocha && typeof mocha === "object" && typeof mocha.title === "string") {
-    return {
-      name:
-        typeof mocha.fullTitle === "function" ? mocha.fullTitle() : mocha.title,
-      file: mocha.file,
-      status:
-        mocha.state === "failed"
-          ? "failed"
-          : mocha.state === "passed"
-            ? "passed"
-            : "unknown",
-      error: mocha.err,
-      attempt: (mocha.currentRetry?.() ?? 0) + 1,
-    };
-  }
-  const task = (hookArg as { task?: VitestTask } | undefined)?.task;
-  if (task && typeof task === "object" && typeof task.name === "string") {
-    const state = task.result?.state;
-    const failed = state === "fail" || (task.result?.errors?.length ?? 0) > 0;
-    return {
-      name: vitestName(task),
-      file: task.file?.filepath,
-      status: failed ? "failed" : state === "pass" ? "passed" : "unknown",
-      error: task.result?.errors?.[0],
-      attempt: (task.result?.retryCount ?? 0) + 1,
-    };
-  }
+function mochaOutcome(mocha: MochaTest & { title: string }): TestOutcome {
+  let status: TestStatus = "unknown";
+  if (mocha.state === "failed" || mocha.state === "passed")
+    status = mocha.state;
+  return {
+    name:
+      typeof mocha.fullTitle === "function" ? mocha.fullTitle() : mocha.title,
+    file: mocha.file,
+    status,
+    error: mocha.err,
+    attempt: (mocha.currentRetry?.() ?? 0) + 1,
+  };
+}
+
+function vitestOutcome(task: VitestTask): TestOutcome {
+  const state = task.result?.state;
+  const failed = state === "fail" || (task.result?.errors?.length ?? 0) > 0;
+  let status: TestStatus = "unknown";
+  if (failed) status = "failed";
+  else if (state === "pass") status = "passed";
+  return {
+    name: vitestName(task),
+    file: task.file?.filepath,
+    status,
+    error: task.result?.errors?.[0],
+    attempt: (task.result?.retryCount ?? 0) + 1,
+  };
+}
+
+function jestOutcome(): TestOutcome {
   const jest = jestState()?.currentlyRunningTest;
   const { currentTestName, testPath } = expectState();
   if (jest && Array.isArray(jest.errors)) {
@@ -127,6 +122,23 @@ export function detectTestOutcome(
     };
   }
   return { name: currentTestName, file: testPath, status: "unknown" };
+}
+
+/** @internal The outcome of the test whose `afterEach` is running. */
+export function detectTestOutcome(
+  thisArg?: unknown,
+  hookArg?: unknown,
+): TestOutcome {
+  const mocha = (thisArg as { currentTest?: MochaTest } | undefined)
+    ?.currentTest;
+  if (mocha && typeof mocha === "object" && typeof mocha.title === "string") {
+    return mochaOutcome(mocha as MochaTest & { title: string });
+  }
+  const task = (hookArg as { task?: VitestTask } | undefined)?.task;
+  if (task && typeof task === "object" && typeof task.name === "string") {
+    return vitestOutcome(task);
+  }
+  return jestOutcome();
 }
 
 /** @internal The running test file, from the framework or a hook's context. */

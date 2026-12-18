@@ -1,4 +1,5 @@
 import { createClient, custom, testActions } from "viem";
+import { byCodePoint } from "../../src/text";
 
 /**
  * Names of every viem test action, read from the installed viem at runtime,
@@ -10,7 +11,7 @@ export const VIEM_TEST_ACTIONS: readonly string[] = Object.freeze(
     testActions({ mode: "anvil" })(
       createClient({ transport: custom({ request: () => Promise.resolve() }) }),
     ),
-  ).sort(),
+  ).sort(byCodePoint),
 );
 
 /**

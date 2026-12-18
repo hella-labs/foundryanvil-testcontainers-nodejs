@@ -262,13 +262,13 @@ describe("collectProfile", () => {
       typeof request.params?.[1] === "object" &&
       request.params[1] !== null &&
       "tracer" in request.params[1];
-    const { rpc, batches } = fakeRpc((request) =>
-      isCallTrace(request)
-        ? { result: { error: "execution reverted" } }
-        : request.params?.[0] === hash(2)
-          ? { result: { structLogs: [] } } // nothing to profile
-          : { result: { structLogs: steps } },
-    );
+    const { rpc, batches } = fakeRpc((request) => {
+      if (isCallTrace(request))
+        return { result: { error: "execution reverted" } };
+      if (request.params?.[0] === hash(2))
+        return { result: { structLogs: [] } }; // nothing to profile
+      return { result: { structLogs: steps } };
+    });
     const options = new DiagnosticsOptions().withGasProfiling({
       maxTracedTransactions: 2,
     });
@@ -402,7 +402,7 @@ describe("summarizeRpc", () => {
       ["eth_call", 2],
     ]);
     expect(rpc.duplicateCalls).toBe(2);
-    expect(rpc.totalMs).toBe(6.17);
+    expect(rpc.totalMs).toBeCloseTo(6.17, 10);
     expect(rpc.failures).toEqual([
       {
         method: "eth_call",

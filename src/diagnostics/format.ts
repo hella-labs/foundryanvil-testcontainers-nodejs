@@ -12,8 +12,16 @@ import type {
   RpcProfile,
   TransactionGas,
 } from "./types";
+import { trimChars } from "../text";
 
 const n = (value: number) => value.toLocaleString("en-US");
+
+const STATUS_MARKS = { failed: "✖", passed: "✔", unknown: "?" } as const;
+const STATUS_LABELS = {
+  failed: "✖ FAILED",
+  passed: "✔ passed",
+  unknown: "? unknown",
+} as const;
 
 function pad(cells: readonly string[][]): string[] {
   const widths = cells[0].map((_, column) =>
@@ -44,7 +52,7 @@ function ether(wei: string): string {
     .toString()
     .padStart(18, "0")
     .slice(0, 9);
-  return `${whole}.${fraction.replace(/0+$/, "") || "0"} ETH`;
+  return `${whole}.${trimChars(fraction, "0", "end") || "0"} ETH`;
 }
 
 function opcodeLine(opcodes: readonly OpcodeGas[], limit = 8): string {
@@ -57,6 +65,11 @@ function opcodeLine(opcodes: readonly OpcodeGas[], limit = 8): string {
     .join(" · ");
 }
 
+function revertCell(tx: TransactionGas): string {
+  if (tx.revert) return `→ ${tx.revert.reason}`;
+  return tx.error ? `→ ${tx.error}` : "";
+}
+
 function transactionRows(transactions: readonly TransactionGas[]): string[] {
   const rows = transactions.map((tx, index) => [
     String(index + 1),
@@ -65,7 +78,7 @@ function transactionRows(transactions: readonly TransactionGas[]): string[] {
     tx.function ?? "–",
     shortHex(tx.contractAddress ?? tx.to),
     shortHex(tx.hash),
-    tx.revert ? `→ ${tx.revert.reason}` : tx.error ? `→ ${tx.error}` : "",
+    revertCell(tx),
   ]);
   return pad([["#", "status", "gas", "function", "to", "hash", ""], ...rows]);
 }
@@ -131,9 +144,10 @@ export function formatRpc(rpc: RpcProfile, methodLimit = 12): string[] {
     );
   }
   for (const failure of rpc.failures.slice(0, 5)) {
-    lines.push(
-      `  failed: ${failure.method}: ${failure.revert ? `reverted with ${failure.revert.reason}` : failure.message}`,
-    );
+    const detail = failure.revert
+      ? `reverted with ${failure.revert.reason}`
+      : failure.message;
+    lines.push(`  failed: ${failure.method}: ${detail}`);
   }
   return lines;
 }
@@ -148,12 +162,13 @@ function formatProfile(profile: AnvilProfile): string {
 
 function formatTest(report: AnvilTestReport): string {
   const { test, node, run } = report;
-  const status =
-    test.status === "failed"
-      ? "✖ FAILED"
-      : test.status === "passed"
-        ? "✔ passed"
-        : "? unknown";
+  const status = STATUS_LABELS[test.status];
+  const runParts = [
+    run.id,
+    ...(run.worker ? [`worker ${run.worker}`] : []),
+    `pid ${run.pid}`,
+    ...(run.url ? [run.url] : []),
+  ];
   const lines = [
     `Anvil diagnostics · ${status} · ${test.name}`,
     ...indent(
@@ -164,10 +179,7 @@ function formatTest(report: AnvilTestReport): string {
           "duration",
           `${n(test.durationMs)} ms · attempt ${test.attempt} · ${test.startedAt}`,
         ],
-        [
-          "run",
-          `${run.id}${run.worker ? ` · worker ${run.worker}` : ""} · pid ${run.pid}${run.url ? ` · ${run.url}` : ""}`,
-        ],
+        ["run", runParts.join(" · ")],
         [
           "node",
           `${node.rpcUrl} · chain ${node.chainId}` +
@@ -208,10 +220,12 @@ function formatTest(report: AnvilTestReport): string {
 function formatSuite(report: AnvilSuiteReport): string {
   const { tests, gas, rpc } = report;
   const rows = report.testReports.map((t) => [
-    t.status === "failed" ? "✖" : t.status === "passed" ? "✔" : "?",
+    STATUS_MARKS[t.status],
     t.name,
     n(t.gas),
-    `${t.transactions}${t.revertedTransactions > 0 ? ` (${t.revertedTransactions} reverted)` : ""}`,
+    t.revertedTransactions > 0
+      ? `${t.transactions} (${t.revertedTransactions} reverted)`
+      : String(t.transactions),
     n(t.rpcCalls),
     n(t.duplicateRpcCalls),
     `${n(t.durationMs)} ms`,
