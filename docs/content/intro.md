@@ -12,6 +12,12 @@ test file, with a [viem](https://viem.sh) test client already bound to it.
   anvil extras and fluent `cheats`.
 - **Per-test isolation in milliseconds** with snapshots.
 
+:::info[An official ethereum.org developer tool]
+
+Listed in the [ethereum.org developer tools](https://ethereum.org/developers/tools/foundry-anvil-testcontainers/) directory.
+
+:::
+
 New here? Start with the [quick start](get-started/quick-start.md).
 
 ## Find your task

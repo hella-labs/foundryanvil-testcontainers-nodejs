@@ -6,6 +6,7 @@
 <a href="https://codecov.io/gh/hella-labs/foundryanvil-testcontainers-nodejs"><img alt="codecov" src="https://codecov.io/gh/hella-labs/foundryanvil-testcontainers-nodejs/graph/badge.svg?token=WU523RPLO1" /></a>
 <a href="https://www.npmjs.com/package/@hellaweb3/foundryanvil-testcontainers-nodejs"><img alt="npm version" src="https://img.shields.io/npm/v/%40hellaweb3%2Ffoundryanvil-testcontainers-nodejs" /></a>
 <a href="https://www.npmjs.com/package/@hellaweb3/foundryanvil-testcontainers-nodejs"><img alt="npm downloads" src="https://img.shields.io/npm/dy/%40hellaweb3%2Ffoundryanvil-testcontainers-nodejs" /></a>
+<a href="https://ethereum.org/developers/tools/foundry-anvil-testcontainers/"><img alt="ethereum.org developer tool" src="https://img.shields.io/badge/ethereum.org-developer%20tool-3c3c3d?logo=ethereum&logoColor=white" /></a>
 <a href="https://hellalabs.dev/foundryanvil-testcontainers-nodejs/"><img alt="Documentation" src="https://img.shields.io/badge/docs-task%20guides%20%26%20API-c2410c" /></a>
 
 **[📖 Documentation](https://hellalabs.dev/foundryanvil-testcontainers-nodejs/)** ·
@@ -18,6 +19,9 @@
 
 A [Testcontainers](https://testcontainers.com/) module that runs a
 [Foundry Anvil](https://getfoundry.sh/anvil/overview) node in Docker for tests.
+
+> **An official [ethereum.org developer tool](https://ethereum.org/developers/tools/foundry-anvil-testcontainers/).** Listed in the
+> ethereum.org developer tools directory for testing Ethereum applications.
 
 - **Every anvil flag** through a fluent, type-safe API, validated as you set it.
 - **Reliable startup** that reports anvil's own errors, and host files copied in and out.

@@ -22,6 +22,17 @@ function Hero(): ReactNode {
         <p className={styles.tagline}>{siteConfig.tagline}</p>
         <div className={styles.badges}>
           <a
+            href="https://ethereum.org/developers/tools/foundry-anvil-testcontainers/"
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            <img
+              src="https://img.shields.io/badge/ethereum.org-developer%20tool-3c3c3d?logo=ethereum&logoColor=white"
+              alt="ethereum.org developer tool"
+              height={20}
+            />
+          </a>
+          <a
             href="https://codecov.io/gh/hella-labs/foundryanvil-testcontainers-nodejs"
             target="_blank"
             rel="noopener noreferrer"

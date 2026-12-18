@@ -196,6 +196,10 @@ const config: Config = {
               href: `${REPOSITORY_URL}/blob/${DEFAULT_BRANCH}/CHANGELOG.md`,
             },
             { label: "npm", href: NPM_URL },
+            {
+              label: "ethereum.org developer tool",
+              href: "https://ethereum.org/developers/tools/foundry-anvil-testcontainers/",
+            },
           ],
         },
         {
