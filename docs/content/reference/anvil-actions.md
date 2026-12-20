@@ -1,6 +1,6 @@
 ---
 title: anvil extras (AnvilActions)
-description: anvil RPC methods viem doesn't wrap, added to the test client, plus strict reset and revert.
+description: anvil RPC methods added to the test client, replacing viem's actions of the same name where viem has one.
 ---
 
 Part of `testClient`; add them to your own clients with
@@ -25,13 +25,29 @@ Part of `testClient`; add them to your own clients with
 | `revert({ id })` | `evm_revert` | – | see below |
 | `confirmTransaction(ConfirmTransactionParameters)` | – | – | receipt; mines first when automine is off; throws `AnvilTransactionRevertedError` unless `throwOnRevert: false` |
 
-## `reset` and `revert` differ from viem
+## Replacing viem's versions
 
+Since viem 2.58, viem has its own versions of most of these actions.
+`testClient` and `client.extend(anvilActions)` use the ones on this page
+instead, in types and at runtime, so behaviour doesn't change with viem. The
+differences that matter:
+
+- **`setChainId()`** keeps the container's `chainId`, `chain` and clients in
+  sync.
+- **`setTime()`** takes any `Timestamp` (`Date`, seconds) and calls
+  `evm_setTime`.
 - **`reset()`** returns to genesis, or to the fork block on a fork (viem's
   fails, a bare `anvil_reset` detaches the fork); `{ blockNumber }` /
   `{ jsonRpcUrl }` re-fork. Discards snapshots.
 - **`revert({ id })`** throws `SNAPSHOT_NOT_FOUND` for unknown or used ids
   (viem ignores anvil's `false`).
+- **`getMetadata()`** returns anvil's result as is (`AnvilMetadata`: numbers,
+  plus `snapshots`); viem's converts block numbers to `bigint` and drops
+  `snapshots`.
+- **`getIntervalMining()`** returns `undefined` when interval mining is off
+  (viem's returns `null`).
+- **`reorg()`** throws a `RangeError` for a `depth` that isn't a positive
+  integer before calling anvil.
 
 Types: `AnvilResetParameters` (`blockNumber?`, `jsonRpcUrl?`),
 `ConfirmTransactionParameters` (`hash`, `throwOnRevert?`, `timeout?`),

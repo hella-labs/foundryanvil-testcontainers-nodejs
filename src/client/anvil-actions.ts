@@ -40,8 +40,11 @@ export interface ConfirmTransactionParameters {
 }
 
 /**
- * anvil RPC methods viem doesn't wrap, plus fixed `reset()` and strict
- * `revert()` replacing viem's versions.
+ * anvil RPC methods for the test client. Where viem (2.58+) has an action of
+ * the same name, these replace it: fixed `reset()`, strict `revert()`,
+ * `getMetadata()` with anvil's raw result (including `snapshots`),
+ * `getIntervalMining()` (`undefined` when off), `reorg()` with a validated
+ * `depth`, `setChainId()` that keeps the container in sync, and so on.
  */
 export type AnvilActions = {
   /** Adds wei to a balance (`anvil_addBalance`). */

@@ -31,7 +31,7 @@ branches.
 
 ## Unit tests
 
-Fast, no Docker, run on every commit (Node 22 and 24 in CI).
+Fast, no Docker, run on every commit (Node 22, 24 and 26 in CI).
 
 | Suite | What it proves |
 |---|---|
@@ -51,7 +51,7 @@ match anvil. They start real nodes with Testcontainers.
 - **Container and test client:** the container lifecycle and the test
   client's helpers against a live node.
 - **Examples:** 18 end-to-end files, one per task area, consume the built
-  package exactly as a user would (via `npm link`), on Node 22 and 24.
+  package exactly as a user would (via `npm link`), on Node 22, 24 and 26.
 
 ## Docs that can't rot
 

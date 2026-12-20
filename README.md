@@ -7,6 +7,7 @@
 <a href="https://www.npmjs.com/package/@hellaweb3/foundryanvil-testcontainers-nodejs"><img alt="npm version" src="https://img.shields.io/npm/v/%40hellaweb3%2Ffoundryanvil-testcontainers-nodejs" /></a>
 <a href="https://www.npmjs.com/package/@hellaweb3/foundryanvil-testcontainers-nodejs"><img alt="npm downloads" src="https://img.shields.io/npm/dy/%40hellaweb3%2Ffoundryanvil-testcontainers-nodejs" /></a>
 <a href="https://ethereum.org/developers/tools/foundry-anvil-testcontainers/"><img alt="ethereum.org developer tool" src="https://img.shields.io/badge/ethereum.org-developer%20tool-3c3c3d?logo=ethereum&logoColor=white" /></a>
+<a href="https://github.com/hella-labs/foundryanvil-testcontainers-nodejs/actions/workflows/main.yml"><img alt="Node.js 22 | 24 | 26" src="https://img.shields.io/badge/node-22%20%7C%2024%20%7C%2026-5fa04e?logo=nodedotjs&logoColor=white" /></a>
 <a href="https://hellalabs.dev/foundryanvil-testcontainers-nodejs/"><img alt="Documentation" src="https://img.shields.io/badge/docs-task%20guides%20%26%20API-c2410c" /></a>
 
 **[📖 Documentation](https://hellalabs.dev/foundryanvil-testcontainers-nodejs/)** ·
@@ -39,7 +40,7 @@ Default image: `ghcr.io/foundry-rs/foundry:v1.6.0-rc1` ·
 pnpm add -D @hellaweb3/foundryanvil-testcontainers-nodejs
 ```
 
-Requires Node.js ≥ 22 and a Docker-compatible runtime
+Requires Node.js ≥ 22 (tested on 22, 24 and 26) and a Docker-compatible runtime
 ([or none](https://hellalabs.dev/foundryanvil-testcontainers-nodejs/docs/get-started/run-without-docker)).
 
 ## Quick start

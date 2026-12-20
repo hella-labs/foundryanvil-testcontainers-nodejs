@@ -8,7 +8,7 @@ pnpm add -D @hellaweb3/foundryanvil-testcontainers-nodejs
 # npm install -D … / yarn add -D …
 ```
 
-- Node.js ≥ 22.
+- Node.js ≥ 22 (tested on 22, 24 and 26).
 - A Docker-compatible runtime ([or none](run-without-docker.md)).
 - A runner with `beforeAll` / `afterAll`: Jest, Vitest, Mocha, Jasmine.
 

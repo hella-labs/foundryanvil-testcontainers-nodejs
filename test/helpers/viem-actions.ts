@@ -15,15 +15,18 @@ export const VIEM_TEST_ACTIONS: readonly string[] = Object.freeze(
 );
 
 /**
- * viem test actions that only read, so they have no `AnvilCheats` step
- * (they are available on `testClient`).
+ * viem test actions without an `AnvilCheats` step: reads, snapshots and
+ * one-off sends (they are available on `testClient`).
  */
 export const READ_ONLY_TEST_ACTIONS: ReadonlySet<string> = new Set([
   "dumpState",
   "getAutomine",
+  "getIntervalMining",
+  "getMetadata",
   "getTxpoolContent",
   "getTxpoolStatus",
   "inspectTxpool",
+  "reorg",
   "snapshot",
   "revert",
   "sendUnsignedTransaction",

@@ -29,9 +29,11 @@ import {
 /**
  * viem test client (`mode: "anvil"`) with public, wallet and {@link AnvilActions},
  * bound to the node's chain. With a default account (`TAccount`), actions need no `account`.
+ * {@link AnvilActions} replace viem's test actions of the same name, in types
+ * as at runtime.
  */
 export type AnvilTestClient<TAccount extends Account | undefined = undefined> =
-  TestClient<"anvil", Transport, Chain, TAccount> &
+  Omit<TestClient<"anvil", Transport, Chain, TAccount>, keyof AnvilActions> &
     PublicActions<Transport, Chain, TAccount> &
     WalletActions<Chain, TAccount> &
     AnvilActions;

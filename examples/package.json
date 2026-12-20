@@ -25,8 +25,8 @@
     "node": ">=22"
   },
   "dependencies": {
-    "testcontainers": "^12.2.0",
-    "viem": "2.57.20"
+    "testcontainers": "^12.2.3",
+    "viem": "2.58.14"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
@@ -34,7 +34,7 @@
     "@swc/core": "^1.16.22",
     "@swc/jest": "^0.2.39",
     "@types/jest": "^30.0.0",
-    "@types/node": "^22.20.5",
+    "@types/node": "^26.6.12",
     "eslint": "^10.14.0",
     "eslint-config-prettier": "^10.1.8",
     "eslint-plugin-prettier": "^5.5.7",
