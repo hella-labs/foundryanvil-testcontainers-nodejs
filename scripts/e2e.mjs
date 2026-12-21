@@ -1,4 +1,3 @@
-#!/usr/bin/env node
 /**
  * Runs the end-to-end test suite (test/e2e).
  *
@@ -29,7 +28,10 @@ const red = (text) => (useColor ? `\u001b[31m${text}\u001b[0m` : text);
 
 function defaultImageTag() {
   try {
-    const source = fs.readFileSync(path.join(root, "src", "container", "anvil-container.ts"), "utf8");
+    const source = fs.readFileSync(
+      path.join(root, "src", "container", "anvil-container.ts"),
+      "utf8",
+    );
     return /DEFAULT_ANVIL_IMAGE\s*=\s*"([^"]+)"/.exec(source)?.[1];
   } catch {
     return undefined;
@@ -38,7 +40,9 @@ function defaultImageTag() {
 
 const env = { ...process.env };
 
-if (noDocker) {
+/** Prepares `env` for the chosen mode; `false` (after explaining why) when the suite can't run. */
+function configure() {
+  if (!noDocker) return configureDocker();
   const resolved = resolveAnvilBinary(process.env, root);
   if (!resolved) {
     console.error(
@@ -49,10 +53,12 @@ if (noDocker) {
             `  (${process.platform}/${process.arch}) or was not installed (\`pnpm install\`).\n`) +
         "  Alternatives: install Foundry (https://getfoundry.sh: `foundryup`) or set ANVIL_BINARY.",
     );
-    process.exit(1);
+    return false;
   }
   const binary = resolved.path;
-  const version = (spawnSync(binary, ["--version"], { encoding: "utf8" }).stdout || "unknown")
+  const version = (
+    spawnSync(binary, ["--version"], { encoding: "utf8" }).stdout || "unknown"
+  )
     .split("\n")[0]
     .trim();
   const image = defaultImageTag();
@@ -94,7 +100,10 @@ if (noDocker) {
 
   env.ANVIL_E2E_MODE = "local";
   env.ANVIL_BINARY = binary;
-} else {
+  return true;
+}
+
+function configureDocker() {
   if (!isDockerAvailable()) {
     console.error(
       red(bold("✖ No container runtime detected.\n")) +
@@ -102,18 +111,23 @@ if (noDocker) {
         "  Start Docker (or set DOCKER_HOST), or – for local testing only – run:\n\n" +
         "    pnpm test:e2e --no-docker\n",
     );
-    process.exit(1);
+    return false;
   }
   env.ANVIL_E2E_MODE = "docker";
+  return true;
 }
 
-const jestBin = require.resolve("jest/bin/jest");
-const child = spawn(
-  process.execPath,
-  [jestBin, "--colors", "--injectGlobals", "test/e2e", ...jestArgs],
-  { cwd: root, env, stdio: "inherit" },
-);
-child.on("exit", (code, signal) => {
-  if (signal) process.kill(process.pid, signal);
-  process.exit(code ?? 1);
-});
+if (configure()) {
+  const jestBin = require.resolve("jest/bin/jest");
+  const child = spawn(
+    process.execPath,
+    [jestBin, "--colors", "--injectGlobals", "test/e2e", ...jestArgs],
+    { cwd: root, env, stdio: "inherit" },
+  );
+  child.on("exit", (code, signal) => {
+    if (signal) process.kill(process.pid, signal);
+    process.exitCode = code ?? 1;
+  });
+} else {
+  process.exitCode = 1;
+}

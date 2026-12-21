@@ -1,4 +1,3 @@
-#!/usr/bin/env node
 /**
  * Post-build step: strips comments and whitespace from the JS bundles.
  * Names are NOT mangled so class/function names in consumers' stack traces
@@ -17,5 +16,7 @@ for (const file of ["dist/index.js", "dist/index.cjs"]) {
     sourceMap: false,
   });
   fs.writeFileSync(file, `${code}\n`);
-  console.log(`${file}: ${(before / 1024).toFixed(1)} kB → ${(code.length / 1024).toFixed(1)} kB`);
+  console.log(
+    `${file}: ${(before / 1024).toFixed(1)} kB → ${(code.length / 1024).toFixed(1)} kB`,
+  );
 }

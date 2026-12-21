@@ -15,12 +15,15 @@ for (const spec of ANVIL_FLAG_LIST) {
   const methods = spec.managed
     ? "_managed by the container (always `0.0.0.0`)_"
     : spec.methods.map((method) => `\`${method}\``).join(", ");
-  const conflicts = spec.conflicts.map((flag) => `\`${flag}\``).join(", ") || "–";
+  const conflicts =
+    spec.conflicts.map((flag) => `\`${flag}\``).join(", ") || "–";
   const requires =
     [
       ...spec.requires.map((flag) => `\`${flag}\``),
       ...(spec.requiresAnyOf.length > 0
-        ? [`one of ${spec.requiresAnyOf.map((flag) => `\`${flag}\``).join(", ")}`]
+        ? [
+            `one of ${spec.requiresAnyOf.map((flag) => `\`${flag}\``).join(", ")}`,
+          ]
         : []),
     ].join(", ") || "–";
   rows.push(

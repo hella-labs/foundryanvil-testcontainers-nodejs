@@ -24,7 +24,8 @@ const ARCH = { x64: "amd64", arm64: "arm64" };
 /** npm package containing the prebuilt binary for this platform, if any. */
 function platformPackageName() {
   const arch = ARCH[process.arch];
-  if (!arch || !["linux", "darwin", "win32"].includes(process.platform)) return undefined;
+  if (!arch || !["linux", "darwin", "win32"].includes(process.platform))
+    return undefined;
   return `@foundry-rs/anvil-${process.platform}-${arch}`;
 }
 
@@ -33,7 +34,9 @@ function bundledAnvil(fromDir = process.cwd()) {
   const platformPackage = platformPackageName();
   if (!platformPackage) return undefined;
   try {
-    const wrapperManifest = require.resolve("@foundry-rs/anvil/package.json", { paths: [fromDir, __dirname] });
+    const wrapperManifest = require.resolve("@foundry-rs/anvil/package.json", {
+      paths: [fromDir, __dirname],
+    });
     const manifest = require.resolve(`${platformPackage}/package.json`, {
       paths: [path.dirname(wrapperManifest)],
     });
@@ -63,7 +66,8 @@ function resolveAnvilBinary(env = process.env, fromDir = process.cwd()) {
     if (fs.existsSync(candidate)) return { path: candidate, source: "PATH" };
   }
   const foundryup = path.join(os.homedir(), ".foundry", "bin", EXECUTABLE);
-  if (fs.existsSync(foundryup)) return { path: foundryup, source: "~/.foundry/bin (foundryup)" };
+  if (fs.existsSync(foundryup))
+    return { path: foundryup, source: "~/.foundry/bin (foundryup)" };
   return undefined;
 }
 

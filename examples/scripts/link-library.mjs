@@ -1,4 +1,3 @@
-#!/usr/bin/env node
 /**
  * Links the library under development into this project with `npm link`,
  * the way an end user tries a local checkout of a package.
@@ -44,9 +43,11 @@ export function isLinked(library = libraryPath()) {
   }
 }
 
+/** A linking failure, reported by the entry point as `✖ link:library: …`. */
+class LinkError extends Error {}
+
 function fail(message) {
-  console.error(`✖ link:library: ${message}`);
-  process.exit(1);
+  throw new LinkError(message);
 }
 
 function npm(args, env) {
@@ -100,5 +101,11 @@ if (
   process.argv[1] &&
   fs.realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)
 ) {
-  main();
+  try {
+    main();
+  } catch (error) {
+    if (!(error instanceof LinkError)) throw error;
+    console.error(`✖ link:library: ${error.message}`);
+    process.exitCode = 1;
+  }
 }

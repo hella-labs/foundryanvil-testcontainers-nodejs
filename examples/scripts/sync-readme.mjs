@@ -1,4 +1,3 @@
-#!/usr/bin/env node
 /**
  * Keeps README code samples identical to the tested source.
  *
@@ -71,7 +70,8 @@ function main() {
       console.error(
         "✖ README samples differ from the tested source: run `npm run docs:sync`.",
       );
-      process.exit(1);
+      process.exitCode = 1;
+      return;
     }
     console.log(
       `✔ ${snippets(current).length} README samples match the tested source`,

@@ -1,4 +1,3 @@
-#!/usr/bin/env node
 /**
  * Runs the examples project (examples/, a separate npm project that consumes
  * this library through `npm link`) from the repository root.

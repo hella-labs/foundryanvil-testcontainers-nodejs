@@ -42,9 +42,11 @@ jobs:
       - name: Typecheck
         run: pnpm typecheck
 
-      # ESLint with typescript-eslint, Prettier and SonarJS (bugs and code
-      # smells) over the library and its tests; never --fix in CI.
-      - name: Lint (ESLint + SonarJS)
+      # ESLint with typescript-eslint, Prettier, SonarJS (bugs and code smells)
+      # and eslint-plugin-n (Node.js APIs vs `engines`, missing or unlisted
+      # packages, process.exit) over the library, its tests and the root
+      # scripts; never --fix in CI. examples/ and docs/ lint in their jobs.
+      - name: Lint (ESLint + SonarJS + eslint-plugin-n)
         run: pnpm lint:check
 
       - name: Unit tests (with coverage)

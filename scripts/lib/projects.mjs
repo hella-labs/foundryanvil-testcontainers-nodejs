@@ -32,14 +32,26 @@ export function npmEnv(env = process.env) {
   );
 }
 
-/** Runs a command; exits the process with its status when it fails. */
+/**
+ * Stops the current task with an exit code; {@link dispatch} sets it as the
+ * process's exit code (anywhere else it surfaces as an uncaught error).
+ */
+export class ExitError extends Error {
+  constructor(code, message = `exit code ${code}`) {
+    super(message);
+    this.name = "ExitError";
+    this.code = code;
+  }
+}
+
+/** Runs a command; stops the task with its status when it fails. */
 export function run(command, commandArgs, options = {}) {
   const result = spawnSync(command, commandArgs, {
     stdio: "inherit",
     shell: process.platform === "win32",
     ...options,
   });
-  if (result.status !== 0) process.exit(result.status ?? 1);
+  if (result.status !== 0) throw new ExitError(result.status ?? 1);
 }
 
 /** Runs npm in `directory` with a clean environment. */
@@ -127,13 +139,13 @@ export function nodeSatisfies(version, minimum) {
   return true;
 }
 
-/** Exits with a clear message when Node is older than `minimum`. */
+/** Stops the task with a clear message when Node is older than `minimum`. */
 export function requireNode(minimum, why, version = process.versions.node) {
   if (nodeSatisfies(version, minimum)) return;
   console.error(
     `✖ ${why} needs Node.js >= ${minimum} (running ${version}); use the version in .nvmrc (\`nvm use\`).`,
   );
-  process.exit(1);
+  throw new ExitError(1, `Node.js >= ${minimum} required`);
 }
 
 /** Command-line arguments after the task name, without npm's `--`. */
@@ -142,14 +154,23 @@ export function cliArgs(argv = process.argv.slice(2)) {
   return { task, args };
 }
 
-/** Runs `tasks[task]`, or explains the valid tasks. */
+/**
+ * Runs `tasks[task]`, or explains the valid tasks; an {@link ExitError} from
+ * the task becomes the process's exit code.
+ */
 export function dispatch(tasks, task, fallback) {
   const name = task ?? fallback;
   if (!tasks[name]) {
     console.error(
       `Unknown task "${name}". Use one of: ${Object.keys(tasks).join(", ")}`,
     );
-    process.exit(1);
+    process.exitCode = 1;
+    return;
   }
-  tasks[name]();
+  try {
+    tasks[name]();
+  } catch (error) {
+    if (!(error instanceof ExitError)) throw error;
+    process.exitCode = error.code;
+  }
 }

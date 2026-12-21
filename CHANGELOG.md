@@ -5,6 +5,24 @@ and the releases published to npm.
 
 ## Unreleased
 
+### Changed
+
+- Linting: [`eslint-plugin-n`](https://github.com/eslint-community/eslint-plugin-n)
+  (recommended rules) in the library, examples and docs ESLint configs, run by
+  `pnpm lint` / `lint:check`, `pnpm gate` and CI. It checks Node.js APIs
+  against `engines` (`>=22`), imports of missing or unlisted packages, and
+  `src/` importing devDependencies (checked as the published `dist/`).
+- The root `scripts/` are now linted (and Prettier-formatted) too.
+- Fixes from it: the scripts set `process.exitCode` (or throw `ExitError`,
+  which `dispatch()` turns into the exit code) instead of calling
+  `process.exit()`; unused shebangs and an unused lockfile helper removed;
+  the docs scripts detect their entry point without the experimental
+  `import.meta.main`; the examples and docs ESLint configs no longer use
+  `import.meta.dirname` (Node ≥ 22.16); `@docusaurus/plugin-content-docs`
+  listed as a docs devDependency (imported by `sidebars.ts`).
+
+## 0.8.0 — 2026-12-19
+
 ### Added
 
 - Node.js 26 support: CI runs the library, examples and docs on Node 22, 24

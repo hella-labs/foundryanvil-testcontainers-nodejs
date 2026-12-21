@@ -1,5 +1,6 @@
 // @ts-check
 import eslint from "@eslint/js";
+import n from "eslint-plugin-n";
 import eslintPluginPrettierRecommended from "eslint-plugin-prettier/recommended";
 import sonarjs from "eslint-plugin-sonarjs";
 import globals from "globals";
@@ -40,6 +41,25 @@ export default tseslint.config(
       "sonarjs/file-permissions": "off",
     },
   },
+  // eslint-plugin-n (Node.js): APIs and syntax missing from the oldest Node in
+  // `engines` (>=22), imports of missing or unlisted packages, src/ importing
+  // devDependencies (src/ is checked as the published dist/), process.exit().
+  {
+    ...n.configs["flat/recommended"],
+    files: ["src/**/*.ts", "test/**/*.ts", "scripts/**/*.{ts,mjs,cjs}"],
+    settings: {
+      n: {
+        tryExtensions: [".ts", ".js", ".json"],
+        convertPath: { "src/**/*.ts": ["^src/(.+)\\.ts$", "dist/$1.js"] },
+      },
+    },
+  },
+  {
+    // tsc resolves TypeScript imports (bundler resolution: extensionless and
+    // directory imports, which the plugin's ESM resolver rejects).
+    files: ["**/*.ts"],
+    rules: { "n/no-missing-import": "off" },
+  },
   eslintPluginPrettierRecommended,
   {
     languageOptions: {
@@ -65,5 +85,20 @@ export default tseslint.config(
       "@typescript-eslint/no-unsafe-argument": "warn",
       "prettier/prettier": "error",
     },
+  },
+  // Root scripts are plain Node (ESM .mjs, CommonJS .cjs, type-stripped .ts)
+  // outside tsconfig.json: no type-aware rules.
+  {
+    files: ["scripts/**/*.{ts,mjs,cjs}"],
+    ...tseslint.configs.disableTypeChecked,
+    languageOptions: {
+      sourceType: "module",
+      parserOptions: { projectService: false, program: null },
+    },
+  },
+  {
+    files: ["scripts/**/*.cjs"],
+    languageOptions: { sourceType: "commonjs" },
+    rules: { "@typescript-eslint/no-require-imports": "off" },
   },
 );

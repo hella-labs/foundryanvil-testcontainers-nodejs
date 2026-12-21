@@ -1,4 +1,3 @@
-#!/usr/bin/env node
 /**
  * Runs the examples' end-to-end tests (test/e2e).
  *
@@ -35,14 +34,17 @@ function dockerAvailable(env = process.env) {
 }
 
 const env = { ...process.env };
-if (noDocker) {
+
+/** Prepares `env` for the chosen mode; `false` (after explaining why) when the suite can't run. */
+function configure() {
+  if (!noDocker) return configureDocker();
   const binary = resolveAnvilBinary();
   if (!binary) {
     console.error(
       "✖ --no-docker: no local anvil binary. Run `npm install` (the @foundry-rs/anvil " +
         "devDependency ships one), install Foundry (`foundryup`) or set ANVIL_BINARY.",
     );
-    process.exit(1);
+    return false;
   }
   console.warn(
     `\n⚠  examples e2e in --no-docker mode (LOCAL TESTING ONLY)\n` +
@@ -51,29 +53,37 @@ if (noDocker) {
   );
   env.EXAMPLES_E2E_MODE = "local";
   env.ANVIL_BINARY = binary.path;
-} else {
+  return true;
+}
+
+function configureDocker() {
   if (!dockerAvailable()) {
     console.error(
       "✖ No container runtime detected. Start Docker (or set DOCKER_HOST), or — for local " +
         "testing only — run `npm run test:e2e -- --no-docker`.",
     );
-    process.exit(1);
+    return false;
   }
   env.EXAMPLES_E2E_MODE = "docker";
+  return true;
 }
 
-const jest = require.resolve("jest/bin/jest");
-// Docker mode may pull the image when a test starts its first container.
-const child = spawn(
-  process.execPath,
-  [jest, "--colors", "--testTimeout=120000", "test/e2e", ...jestArgs],
-  {
-    cwd: root,
-    env,
-    stdio: "inherit",
-  },
-);
-child.on("exit", (code, signal) => {
-  if (signal) process.kill(process.pid, signal);
-  process.exit(code ?? 1);
-});
+if (configure()) {
+  const jest = require.resolve("jest/bin/jest");
+  // Docker mode may pull the image when a test starts its first container.
+  const child = spawn(
+    process.execPath,
+    [jest, "--colors", "--testTimeout=120000", "test/e2e", ...jestArgs],
+    {
+      cwd: root,
+      env,
+      stdio: "inherit",
+    },
+  );
+  child.on("exit", (code, signal) => {
+    if (signal) process.kill(process.pid, signal);
+    process.exitCode = code ?? 1;
+  });
+} else {
+  process.exitCode = 1;
+}

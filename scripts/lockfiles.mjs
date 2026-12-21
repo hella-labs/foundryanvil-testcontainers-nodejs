@@ -1,4 +1,3 @@
-#!/usr/bin/env node
 /**
  * Keeps the lockfiles installable on every platform the gate runs on.
  *
@@ -100,4 +99,4 @@ export function main(argv = process.argv.slice(2)) {
   return 1;
 }
 
-process.exit(main());
+process.exitCode = main();

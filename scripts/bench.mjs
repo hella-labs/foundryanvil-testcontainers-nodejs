@@ -1,4 +1,3 @@
-#!/usr/bin/env node
 /**
  * Benchmarks the library's hot paths — what every user's test file and test
  * pays — against a local anvil binary (no Docker needed).
@@ -234,5 +233,7 @@ if (
   process.argv[1] &&
   fileURLToPath(import.meta.url) === path.resolve(process.argv[1])
 ) {
-  main().then((code) => process.exit(code));
+  main().then((code) => {
+    process.exitCode = code;
+  });
 }

@@ -49,11 +49,6 @@ function unquote(value) {
   return value.replace(/^'(.*)'$/, "$1");
 }
 
-/** `name` of a `name@version` key (scoped names keep their leading `@`). */
-function nameOf(key) {
-  return key.slice(0, key.indexOf("@", 1));
-}
-
 function listField(text, field) {
   const match = new RegExp(`\\n\\s+${field}: \\[([^\\]]*)\\]`).exec(text);
   return match ? match[1].split(",").map((item) => item.trim()) : [];

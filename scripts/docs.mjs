@@ -1,4 +1,3 @@
-#!/usr/bin/env node
 /**
  * Runs the docs site (docs/, a separate Docusaurus project) from the
  * repository root. Its code samples are synced from the tested #region

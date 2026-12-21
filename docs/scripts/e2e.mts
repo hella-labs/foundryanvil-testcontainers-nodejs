@@ -10,6 +10,8 @@
  */
 import { spawnSync } from "node:child_process";
 import { createRequire } from "node:module";
+import * as path from "node:path";
+import { fileURLToPath } from "node:url";
 import { DOCS_ROOT } from "../plugins/snippets/project.mts";
 
 const require = createRequire(import.meta.url);
@@ -54,4 +56,11 @@ export function main(
   return run(["--test", "--test-reporter=spec", "test/e2e/**/*.test.mts"]);
 }
 
-if (import.meta.main) process.exit(main());
+// Run only as the entry point, not when a test imports main() (import.meta.main
+// is still experimental on Node 22).
+if (
+  process.argv[1] !== undefined &&
+  fileURLToPath(import.meta.url) === path.resolve(process.argv[1])
+) {
+  process.exitCode = main();
+}
