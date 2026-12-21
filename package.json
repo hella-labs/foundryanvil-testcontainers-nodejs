@@ -19,7 +19,7 @@
     "integration-testing",
     "e2e-testing"
   ],
-  "version": "0.8.0",
+  "version": "0.8.1",
   "license": "MIT",
   "author": "Chris Anatalio",
   "files": [
