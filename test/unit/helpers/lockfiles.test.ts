@@ -268,6 +268,69 @@ describe("lockfiles", () => {
     expect(result.restored).toEqual([]);
   });
 
+  it("the repository's lockfiles match their package.json", () => {
+    const result = run(["sync"]);
+    expect(result.stderr).toBe("");
+    expect(result.status).toBe(0);
+  });
+
+  it("reports npm specifiers changed without npm install", () => {
+    const manifest = JSON.stringify({
+      dependencies: { a: "^1.1.0", added: "^2.0.0" },
+      devDependencies: { same: "1.0.0" },
+    });
+    const lock = JSON.stringify({
+      packages: {
+        "": {
+          dependencies: { a: "^1.0.0", removed: "^3.0.0" },
+          devDependencies: { same: "1.0.0" },
+        },
+      },
+    });
+    expect(callLibrary("npmSyncProblems", manifest, lock)).toEqual([
+      "dependencies.a (lockfile: ^1.0.0, manifest: ^1.1.0)",
+      "dependencies.added (lockfile: missing, manifest: ^2.0.0)",
+      "dependencies.removed (lockfile: ^3.0.0, manifest: missing)",
+    ]);
+  });
+
+  it("checks the staged manifest and lockfile before a commit", () => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), "lockfiles-sync-"));
+    roots.push(root);
+    const write = (file: string, data: unknown) => {
+      fs.mkdirSync(path.dirname(path.join(root, file)), { recursive: true });
+      fs.writeFileSync(path.join(root, file), JSON.stringify(data));
+    };
+    const git = (...args: string[]) =>
+      execFileSync("git", args, { cwd: root, stdio: "ignore" });
+    const manifest = (range: string) => ({ dependencies: { a: range } });
+    const lock = (range: string) => ({
+      packages: { "": { dependencies: { a: range } } },
+    });
+    write("examples/package.json", manifest("^1.0.0"));
+    write("examples/package-lock.json", lock("^1.0.0"));
+    git("init", "-q");
+    git("add", ".");
+    git("-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "init");
+
+    // Nothing relevant staged: nothing to check.
+    expect(run(["sync", "--staged", "--root", root]).status).toBe(0);
+
+    // package.json staged, the updated lockfile left unstaged.
+    write("examples/package.json", manifest("^1.1.0"));
+    write("examples/package-lock.json", lock("^1.1.0"));
+    git("add", "examples/package.json");
+    const failing = run(["sync", "--staged", "--root", root]);
+    expect(failing.status).toBe(1);
+    expect(failing.stderr).toMatch(
+      /examples\/package-lock\.json: dependencies\.a \(lockfile: \^1\.0\.0, manifest: \^1\.1\.0\)/,
+    );
+    expect(failing.stderr).toMatch(/git add examples\/package-lock\.json/);
+
+    git("add", "examples/package-lock.json");
+    expect(run(["sync", "--staged", "--root", root]).status).toBe(0);
+  });
+
   it("explains its usage and skips lockfiles missing from the ref", () => {
     expect(run(["nope"]).stderr).toMatch(
       /Usage: lockfiles\.mjs check \| restore/,

@@ -302,3 +302,35 @@ export function restoreNpmLock(current, reference) {
     restored: restored.sort(),
   };
 }
+
+// ------------------------------------------------------------------ sync
+
+const DEPENDENCY_FIELDS = Object.freeze([
+  "dependencies",
+  "devDependencies",
+  "optionalDependencies",
+  "peerDependencies",
+]);
+
+/**
+ * Where an npm lockfile no longer matches its package.json: dependency
+ * specifiers that were added, removed or changed in the manifest without
+ * re-running `npm install` (what `npm ci` rejects as "not in sync").
+ * @param {string} manifestText package.json content
+ * @param {string} lockText package-lock.json content
+ */
+export function npmSyncProblems(manifestText, lockText) {
+  const manifest = JSON.parse(manifestText);
+  const locked = JSON.parse(lockText).packages?.[""] ?? {};
+  return DEPENDENCY_FIELDS.flatMap((field) => {
+    const want = manifest[field] ?? {};
+    const have = locked[field] ?? {};
+    return [...new Set([...Object.keys(want), ...Object.keys(have)])]
+      .sort()
+      .filter((name) => want[name] !== have[name])
+      .map(
+        (name) =>
+          `${field}.${name} (lockfile: ${have[name] ?? "missing"}, manifest: ${want[name] ?? "missing"})`,
+      );
+  });
+}

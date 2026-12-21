@@ -1,0 +1,3 @@
+# Block commits whose staged lockfiles do not match their package.json
+# (CI installs with --frozen-lockfile / npm ci and would fail).
+node scripts/lockfiles.mjs sync --staged

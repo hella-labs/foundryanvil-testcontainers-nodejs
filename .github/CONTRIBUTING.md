@@ -22,6 +22,7 @@
 | `pnpm bench [--baseline <dist/index.cjs>] [--rounds n]` | Benchmark the hot paths users pay for (local anvil, no Docker); compare with another build                            |
 | `pnpm lockfiles:check`                                  | Lockfiles install native tools (anvil, swc, rollup…) on macOS and Linux                                               |
 | `pnpm lockfiles:restore [--from <ref>]`                 | Put platform builds pruned by a re-resolve back from git                                                              |
+| `pnpm lockfiles:sync [--staged]`                        | Lockfiles match their package.json (what `--frozen-lockfile` / `npm ci` need); the pre-commit hook checks the index   |
 | `pnpm gate`                                             | The full quality gate (see below); `check:local` is an alias                                                          |
 | `pnpm gate:docker`                                      | The gate with Docker for every e2e step (what CI runs)                                                                |
 | `pnpm check`                                            | Root library only: build + lint + typecheck + unit tests with coverage + e2e (local anvil)                            |
@@ -70,6 +71,15 @@ pnpm gate           # installs examples/ and docs/ with `npm ci`
   `pnpm lockfiles:restore` (builds of unchanged versions come back from
   `HEAD`), `pnpm lockfiles:check` and `pnpm gate`. New versions of a native
   package must be resolved once where all platforms are available (npmjs.org).
+- **Pre-commit hook.** `pnpm hooks:install` (once per clone; `pnpm setup:all`
+  runs it) enables a husky hook that runs
+  `lockfiles:sync --staged` and `lockfiles:check` on the staged files when a
+  commit touches a package.json, a lockfile, `pnpm-workspace.yaml` or
+  `.npmrc`. It blocks commits that would fail CI's `--frozen-lockfile` /
+  `npm ci`: a manifest changed without `pnpm install` / `npm install`, or
+  the updated lockfile left unstaged. Bypass with `git commit --no-verify`.
+  It is not a `prepare` script: the library must have no lifecycle scripts,
+  since the examples `npm link` it (see `examples/test/unit/library-link.test.ts`).
 - `pnpm install --force` installs the optional builds of _every_ platform
   and therefore needs npmjs.org; every other install mode installs the
   current platform's builds only.
