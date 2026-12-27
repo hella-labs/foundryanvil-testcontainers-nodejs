@@ -7,6 +7,7 @@ import {
   DIAGNOSTICS_ENV,
   DiagnosticsOptions,
 } from "../../../src";
+import { thrownBy } from "../../helpers/errors";
 
 const NO_ENV: NodeJS.ProcessEnv = {};
 const build = (options: DiagnosticsOptions, env: NodeJS.ProcessEnv = NO_ENV) =>
@@ -200,11 +201,9 @@ describe("DiagnosticsOptions", () => {
     expect(() => strict.build(plain, NO_ENV)).toThrow(
       /opcodes: true needs anvil's --steps-tracing .* add evm\.withStepsTracing\(\)/,
     );
-    try {
-      strict.build(plain, NO_ENV);
-    } catch (error) {
-      expect((error as AnvilConfigurationError).flag).toBe("--steps-tracing");
-    }
+    expect(thrownBy(() => strict.build(plain, NO_ENV))).toMatchObject({
+      flag: "--steps-tracing",
+    });
     expect(strict.build(tracing, NO_ENV).gas).toMatchObject({ opcodes: true });
     expect(new DiagnosticsOptions().build(plain, NO_ENV).gas).toMatchObject({
       opcodes: "auto",

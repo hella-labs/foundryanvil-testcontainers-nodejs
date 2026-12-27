@@ -13,6 +13,7 @@ import {
   LogVerbosity,
   OptionsView,
 } from "../../../src";
+import { thrownBy } from "../../helpers/errors";
 
 describe("AnvilOptions", () => {
   it("starts empty, bound to all interfaces", () => {
@@ -198,11 +199,9 @@ describe("AnvilOptions", () => {
     it("throws a single error for a single problem", () => {
       const options = new AnvilOptions().fork.withRetries(1);
       expect(() => options.validate()).toThrow(AnvilConfigurationError);
-      try {
-        options.validate();
-      } catch (error) {
-        expect((error as AnvilConfigurationError).flag).toBe("--retries");
-      }
+      expect(thrownBy(() => options.validate())).toMatchObject({
+        flag: "--retries",
+      });
     });
 
     it("aggregates multiple problems into one numbered message", () => {
@@ -211,22 +210,18 @@ describe("AnvilOptions", () => {
         .withTimeout(1)
         .mining.withMixedMining();
       expect(options.problems()).toHaveLength(3);
-      try {
-        options.build();
-        throw new Error("expected build() to throw");
-      } catch (error) {
-        const configError = error as AnvilConfigurationError;
-        expect(configError).toBeInstanceOf(AnvilConfigurationError);
-        expect(configError.message).toMatch(/3 problems/);
-        expect(configError.message).toMatch(/1\. --mixed-mining/);
-        expect(configError.message).toMatch(/2\. --retries/);
-        expect(configError.message).toMatch(/3\. --timeout/);
-        expect(configError.relatedFlags).toEqual([
-          "--mixed-mining",
-          "--retries",
-          "--timeout",
-        ]);
-      }
+      const configError = thrownBy(() => options.build());
+      expect(configError).toBeInstanceOf(AnvilConfigurationError);
+      const { message, relatedFlags } = configError as AnvilConfigurationError;
+      expect(message).toMatch(/3 problems/);
+      expect(message).toMatch(/1\. --mixed-mining/);
+      expect(message).toMatch(/2\. --retries/);
+      expect(message).toMatch(/3\. --timeout/);
+      expect(relatedFlags).toEqual([
+        "--mixed-mining",
+        "--retries",
+        "--timeout",
+      ]);
     });
 
     it("build returns a frozen configuration with defaults filled in", () => {

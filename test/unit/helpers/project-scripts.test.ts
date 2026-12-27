@@ -83,36 +83,34 @@ function launch(script: string, args: string[]) {
   return { status: result.status, calls, stderr: result.stderr };
 }
 
-const posixOnly = process.platform === "win32" ? it.skip : it;
+// The launchers are exercised through POSIX shell stubs.
+const describePosix = process.platform === "win32" ? describe.skip : describe;
 
-describe("examples launcher", () => {
-  posixOnly(
-    "forwards --coverage to the unit tests after the static checks",
-    () => {
-      const { status, calls } = launch("examples.mjs", ["unit", "--coverage"]);
-      expect(status).toBe(0);
-      expect(calls).toEqual([
-        "examples run typecheck",
-        "examples run lint",
-        "examples run test:unit -- --coverage",
-      ]);
-    },
-  );
+describePosix("examples launcher", () => {
+  it("forwards --coverage to the unit tests after the static checks", () => {
+    const { status, calls } = launch("examples.mjs", ["unit", "--coverage"]);
+    expect(status).toBe(0);
+    expect(calls).toEqual([
+      "examples run typecheck",
+      "examples run lint",
+      "examples run test:unit -- --coverage",
+    ]);
+  });
 
-  posixOnly("forwards --no-docker to the e2e workflows", () => {
+  it("forwards --no-docker to the e2e workflows", () => {
     const { calls } = launch("examples.mjs", ["e2e", "--no-docker"]);
     expect(calls.at(-1)).toBe("examples run test:e2e -- --no-docker");
   });
 
-  posixOnly("rejects unknown tasks", () => {
+  it("rejects unknown tasks", () => {
     const { status, stderr } = launch("examples.mjs", ["nope"]);
     expect(status).toBe(1);
     expect(stderr).toMatch(/Unknown task "nope"/);
   });
 });
 
-describe("docs launcher", () => {
-  posixOnly("unit: sync check, static checks, then (coverage) tests", () => {
+describePosix("docs launcher", () => {
+  it("unit: sync check, static checks, then (coverage) tests", () => {
     expect(launch("docs.mjs", ["unit"]).calls).toEqual([
       "docs run check",
       "docs run typecheck",
@@ -124,24 +122,21 @@ describe("docs launcher", () => {
     );
   });
 
-  posixOnly(
-    "e2e: runs the examples behind the samples, then the site checks",
-    () => {
-      const { status, calls } = launch("docs.mjs", ["e2e", "--no-docker"]);
-      expect(status).toBe(0);
-      expect(calls).toEqual([
-        "examples run typecheck",
-        "examples run lint",
-        "examples run test:e2e -- --no-docker",
-        "docs run test:e2e",
-      ]);
-      expect(launch("docs.mjs", ["e2e", "--skip-examples"]).calls).toEqual([
-        "docs run test:e2e",
-      ]);
-    },
-  );
+  it("e2e: runs the examples behind the samples, then the site checks", () => {
+    const { status, calls } = launch("docs.mjs", ["e2e", "--no-docker"]);
+    expect(status).toBe(0);
+    expect(calls).toEqual([
+      "examples run typecheck",
+      "examples run lint",
+      "examples run test:e2e -- --no-docker",
+      "docs run test:e2e",
+    ]);
+    expect(launch("docs.mjs", ["e2e", "--skip-examples"]).calls).toEqual([
+      "docs run test:e2e",
+    ]);
+  });
 
-  posixOnly("forwards Docusaurus arguments and syncs", () => {
+  it("forwards Docusaurus arguments and syncs", () => {
     expect(launch("docs.mjs", ["start", "--port", "4000"]).calls).toEqual([
       "docs run start -- --port 4000",
     ]);
@@ -154,7 +149,7 @@ describe("docs launcher", () => {
     expect(launch("docs.mjs", ["lint"]).calls).toEqual(["docs run lint"]);
   });
 
-  posixOnly("installs the docs project when its lockfile changed", () => {
+  it("installs the docs project when its lockfile changed", () => {
     const { root, bin, log } = fixture();
     const stale = new Date(Date.now() - 60_000);
     fs.utimesSync(

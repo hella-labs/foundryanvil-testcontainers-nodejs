@@ -64,6 +64,7 @@ describe("dependency pins", () => {
     expect(root.packageManager).toMatch(/^pnpm@\d+\.\d+\.\d+$/);
     // Set when the tests run through pnpm (`pnpm test:unit`, `pnpm gate`).
     const agent = /\bpnpm\/(\S+)/.exec(process.env.npm_config_user_agent ?? "");
-    if (agent) expect(`pnpm@${agent[1]}`).toBe(root.packageManager);
+    const runningPnpm = agent ? `pnpm@${agent[1]}` : root.packageManager;
+    expect(runningPnpm).toBe(root.packageManager);
   });
 });

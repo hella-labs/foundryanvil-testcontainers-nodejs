@@ -1,5 +1,6 @@
 // @ts-check
 import eslint from "@eslint/js";
+import jest from "eslint-plugin-jest";
 import n from "eslint-plugin-n";
 import eslintPluginPrettierRecommended from "eslint-plugin-prettier/recommended";
 import sonarjs from "eslint-plugin-sonarjs";
@@ -40,6 +41,15 @@ export default tseslint.config(
       "sonarjs/no-os-command-from-path": "off",
       "sonarjs/file-permissions": "off",
     },
+  },
+  // eslint-plugin-jest: Jest best practices and common test mistakes.
+  {
+    ...jest.configs["flat/recommended"],
+    files: ["test/**/*.test.ts"],
+  },
+  {
+    ...jest.configs["flat/style"],
+    files: ["test/**/*.test.ts"],
   },
   // eslint-plugin-n (Node.js): APIs and syntax missing from the oldest Node in
   // `engines` (>=22), imports of missing or unlisted packages, src/ importing

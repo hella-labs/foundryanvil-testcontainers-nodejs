@@ -348,12 +348,15 @@ describeE2E(`anvil CLI parity (${E2E_MODE} mode)`, () => {
             forceTimeoutFallback,
           });
           expect(summarise(viaScript)).toEqual(summarise(direct));
-          viaScript.forEach((result, index) => {
-            if (!result.booted && result.exitCode !== 0) {
-              expect(result.error.length).toBeGreaterThan(0);
-              expect(clapVerdict(result)).toBe(clapVerdict(direct[index]));
-            }
-          });
+          const rejected = viaScript.flatMap((result, index) =>
+            !result.booted && result.exitCode !== 0
+              ? [{ result, expected: direct[index] }]
+              : [],
+          );
+          for (const { result, expected } of rejected) {
+            expect(result.error.length).toBeGreaterThan(0);
+            expect(clapVerdict(result)).toBe(clapVerdict(expected));
+          }
           expect(sample.length).toBeGreaterThan(40);
         },
       );

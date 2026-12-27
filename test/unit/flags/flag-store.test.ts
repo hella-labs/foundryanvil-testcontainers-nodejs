@@ -1,6 +1,7 @@
 import { AnvilConfigurationError, AnvilFlag } from "../../../src";
 import { ANVIL_HOST, FlagStore } from "../../../src/flags/flag-store";
 import { byCodePoint } from "../../../src/text";
+import { thrownBy } from "../../helpers/errors";
 
 describe("FlagStore", () => {
   let store: FlagStore;
@@ -114,14 +115,13 @@ describe("FlagStore", () => {
       expect(() => store.set("--mnemonic-random", null)).toThrow(
         /--mnemonic-random \(account.withRandomMnemonic\(\)\) cannot be combined with --mnemonic \(account.withMnemonic\(\)\).*unset\("--mnemonic"\)/,
       );
-      try {
-        store.set("--mnemonic-random", null);
-      } catch (error) {
-        const configError = error as AnvilConfigurationError;
-        expect(configError.flag).toBe("--mnemonic-random");
-        expect(configError.relatedFlags).toEqual(["--mnemonic"]);
-        expect(configError.name).toBe("AnvilConfigurationError");
-      }
+      expect(
+        thrownBy(() => store.set("--mnemonic-random", null)),
+      ).toMatchObject({
+        flag: "--mnemonic-random",
+        relatedFlags: ["--mnemonic"],
+        name: "AnvilConfigurationError",
+      });
     });
 
     it("allows re-setting the same flag", () => {

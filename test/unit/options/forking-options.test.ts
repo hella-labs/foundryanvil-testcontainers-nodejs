@@ -208,17 +208,21 @@ describe("ForkingOptions", () => {
         ).toEqual(new Set([flag]));
         expect(() => options.build()).toThrow(/requires --fork-url/);
         options.fork.withForkUrl(URL);
-        if (flag === "--fork-chain-id") {
-          // Offline-start mode also needs a fork origin.
-          expect(() => options.build()).toThrow(
-            /requires one of --fork-block-number, --fork-transaction-hash/,
-          );
-          options.fork.withForkBlockNumber(1);
-        }
+        // Offline-start mode also needs a fork origin (tested below).
+        if (flag === "--fork-chain-id") options.fork.withForkBlockNumber(1);
         expect(options.problems()).toEqual([]);
         expect(options.build().forking).toBe(true);
       },
     );
+
+    it("--fork-chain-id also requires a fork origin", () => {
+      options.fork.withForkChainId(1).withForkUrl(URL);
+      expect(() => options.build()).toThrow(
+        /requires one of --fork-block-number, --fork-transaction-hash/,
+      );
+      options.fork.withForkBlockNumber(1);
+      expect(options.problems()).toEqual([]);
+    });
   });
 
   it("reset turns forking off", () => {

@@ -23,23 +23,20 @@ describe("local anvil binary (pnpm test:e2e --no-docker)", () => {
   });
 
   it("maps the current platform to a prebuilt package", () => {
-    const name = platformPackageName();
-    if (
+    const supported =
       ["linux", "darwin", "win32"].includes(process.platform) &&
-      ["x64", "arm64"].includes(process.arch)
-    ) {
-      expect(name).toMatch(
-        /^@foundry-rs\/anvil-(linux|darwin|win32)-(amd64|arm64)$/,
-      );
-    } else {
-      expect(name).toBeUndefined();
-    }
+      ["x64", "arm64"].includes(process.arch);
+    expect(platformPackageName() ?? "unsupported").toMatch(
+      supported
+        ? /^@foundry-rs\/anvil-(linux|darwin|win32)-(amd64|arm64)$/
+        : /^unsupported$/,
+    );
   });
 
   const bundled = bundledAnvil(ROOT);
-  (bundled ? it : it.skip)(
-    "resolves the bundled binary out of the box, at the image's version",
-    () => {
+  const describeIfBundled = bundled ? describe : describe.skip;
+  describeIfBundled("with the bundled binary installed", () => {
+    it("resolves the bundled binary out of the box, at the image's version", () => {
       const resolved = resolveAnvilBinary({ PATH: "" }, ROOT);
       expect(resolved).toEqual(bundled);
       expect(resolved!.source).toBe(
@@ -49,8 +46,8 @@ describe("local anvil binary (pnpm test:e2e --no-docker)", () => {
         encoding: "utf8",
       }).stdout;
       expect(version).toContain(imageVersion);
-    },
-  );
+    });
+  });
 
   it("prefers ANVIL_BINARY and reports a missing override", () => {
     const self = process.execPath;

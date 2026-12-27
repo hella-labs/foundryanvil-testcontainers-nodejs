@@ -358,9 +358,9 @@ describeFork(
         const metadata = await anvil.metadata();
         expect(metadata.forkedNetwork).toBeDefined();
         expect(anvil.chainId).toBe(metadata.forkedNetwork!.chainId);
-        if (blockNumber) {
-          expect(await anvil.client.getBlockNumber()).toBe(BigInt(blockNumber));
-        }
+        // Pinned to ANVIL_FORK_BLOCK_NUMBER when set, else the remote head.
+        const block = await anvil.client.getBlockNumber();
+        expect(block).toBe(blockNumber ? BigInt(blockNumber) : block);
       } finally {
         await anvil.stop();
       }

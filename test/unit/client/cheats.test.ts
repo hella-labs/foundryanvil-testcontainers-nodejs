@@ -231,9 +231,9 @@ describe("AnvilCheats", () => {
     let finished = false;
     await anvil.cheats.mine().finally(() => (finished = true));
     expect(finished).toBe(true);
-    await expect(anvil.cheats.mine().catch(() => "unused")).resolves.toBe(
-      undefined,
-    );
+    await expect(
+      anvil.cheats.mine().catch(() => "unused"),
+    ).resolves.toBeUndefined();
     await expect(anvil.cheats.mine().then(() => "done")).resolves.toBe("done");
     rpc.failNext.set("anvil_mine", { code: -32602, message: "x" });
     await expect(
