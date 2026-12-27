@@ -23,6 +23,15 @@ const escape = (text: string) => text.replace(/[.*+?^${}()|[\]\\/]/g, "\\$&");
 const resolver = new RegionResolver(REPO_ROOT);
 const pages = loadPages();
 
+/** Every JSON-LD block of a built page, parsed. */
+function jsonLd(html: string): Record<string, unknown>[] {
+  return [
+    ...html.matchAll(
+      /<script[^>]+type="application\/ld\+json"[^>]*>([\s\S]*?)<\/script>/g,
+    ),
+  ].map((match) => JSON.parse(match[1]) as Record<string, unknown>);
+}
+
 /** The built HTML file of a page (`trailingSlash: false`). */
 function builtFile(page: Page): string {
   const slug = page.frontMatter.slug;
@@ -139,5 +148,53 @@ describe("built site", () => {
         `<link[^>]+rel="canonical" href="${escape(`${SITE_URL}${BASE_URL}docs`)}"`,
       ),
     );
+  });
+
+  it("describes the software on the landing page, with the library's version", () => {
+    const landing = fs.readFileSync(path.join(BUILD, "index.html"), "utf8");
+    const [block] = jsonLd(landing);
+    const graph = block["@graph"] as Record<string, unknown>[];
+    assert.deepEqual(
+      graph.map((node) => node["@type"]),
+      ["SoftwareApplication", "SoftwareSourceCode", "WebSite"],
+    );
+    const { version } = JSON.parse(
+      fs.readFileSync(path.join(REPO_ROOT, "package.json"), "utf8"),
+    ) as { version: string };
+    assert.equal(graph[0].softwareVersion, version);
+    assert.match(
+      landing,
+      new RegExp(
+        `<meta[^>]+property="og:image" content="${escape(`${SITE_URL}${BASE_URL}img/social-card.png`)}"`,
+      ),
+    );
+  });
+
+  it("gives every docs page a TechArticle and a breadcrumb trail from the landing page", () => {
+    const home = `${SITE_URL}${BASE_URL}`;
+    const problems: string[] = [];
+    for (const page of pages) {
+      const html = fs.readFileSync(builtFile(page), "utf8");
+      const blocks = jsonLd(html);
+      const types = blocks.map((block) => block["@type"]).sort();
+      if (types.join() !== "BreadcrumbList,TechArticle") {
+        problems.push(`${page.id}: ${types.join()}`);
+        continue;
+      }
+      const trail = blocks.find((block) => block["@type"] === "BreadcrumbList")!
+        .itemListElement as { item?: string }[];
+      if (trail.length < 2 || trail[0].item !== home) {
+        problems.push(`${page.id}: trail ${JSON.stringify(trail)}`);
+      }
+      const canonical = /rel="canonical" href="([^"]+)"/.exec(html)?.[1];
+      const article = blocks.find((block) => block["@type"] === "TechArticle")!;
+      if (article.url !== canonical || trail.at(-1)?.item !== canonical) {
+        problems.push(`${page.id}: url is not the canonical ${canonical}`);
+      }
+      if (trail.some((crumb) => !crumb.item)) {
+        problems.push(`${page.id}: crumb without item`);
+      }
+    }
+    assert.deepEqual(problems, []);
   });
 });

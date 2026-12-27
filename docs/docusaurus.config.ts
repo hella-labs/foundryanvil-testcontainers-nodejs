@@ -1,5 +1,7 @@
 import type * as Preset from "@docusaurus/preset-classic";
 import type { Config } from "@docusaurus/types";
+import * as fs from "node:fs";
+import * as path from "node:path";
 import { themes as prismThemes } from "prism-react-renderer";
 import { githubSourceUrl, REPO_ROOT } from "./plugins/snippets/project.mts";
 import remarkSnippets, {
@@ -15,6 +17,11 @@ import {
   REPOSITORY_URL,
   SITE_URL,
 } from "./src/lib/site.mts";
+
+/** The library's version, read at build time so the landing page's JSON-LD never drifts from npm. */
+const { version: libraryVersion } = JSON.parse(
+  fs.readFileSync(path.join(REPO_ROOT, "package.json"), "utf8"),
+) as { version: string };
 
 const snippets: RemarkSnippetsOptions = {
   repoRoot: REPO_ROOT,
@@ -102,6 +109,8 @@ const config: Config = {
 
   i18n: { defaultLocale: "en", locales: ["en"] },
 
+  customFields: { libraryVersion },
+
   presets: [
     [
       "classic",
@@ -138,6 +147,8 @@ const config: Config = {
   ],
 
   themeConfig: {
+    // og:image / twitter:image (1200x630) for every page that sets none of its own.
+    image: "img/social-card.png",
     // Dark by default, like hellalabs.dev; the toggle still switches and remembers the choice.
     colorMode: { defaultMode: "dark", respectPrefersColorScheme: false },
     docs: { sidebar: { hideable: true } },

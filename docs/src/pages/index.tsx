@@ -1,3 +1,4 @@
+import Head from "@docusaurus/Head";
 import Link from "@docusaurus/Link";
 import useBaseUrl from "@docusaurus/useBaseUrl";
 import useDocusaurusContext from "@docusaurus/useDocusaurusContext";
@@ -10,6 +11,7 @@ import type { ReactNode } from "react";
 import styles from "./index.module.css";
 import { TASKS } from "../data/tasks";
 import { PACKAGE_NAME } from "../lib/site.mts";
+import { siteGraph } from "../lib/structured-data.ts";
 
 function Hero(): ReactNode {
   const { siteConfig } = useDocusaurusContext();
@@ -77,6 +79,18 @@ export default function Home(): ReactNode {
   const { siteConfig } = useDocusaurusContext();
   return (
     <Layout title="Home" description={siteConfig.tagline}>
+      <Head>
+        <script type="application/ld+json">
+          {JSON.stringify(
+            siteGraph({
+              name: siteConfig.title,
+              description: siteConfig.tagline,
+              version: siteConfig.customFields?.libraryVersion as
+                string | undefined,
+            }),
+          )}
+        </script>
+      </Head>
       <Hero />
       <main className="container margin-vert--xl">
         <Heading as="h2" className={styles.sectionTitle}>
